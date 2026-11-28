@@ -1,8 +1,8 @@
 # Kết quả giai đoạn 0
 
 Chạy ngày 2026-11-28 trong container Linux của một phiên cloud, **không phải
-trên PC**. Claude Code v2.1.332, các phiên thử dùng model Haiku. Những mục cần
-PC vẫn để ngỏ ở cuối file.
+trên PC**. Claude Code v2.1.332, các phiên thử dùng model Haiku. Phần chạy
+trên PC nằm ở mục "Kết quả trên PC" bên dưới.
 
 ## Đã kiểm chứng
 
@@ -51,11 +51,128 @@ PC vẫn để ngỏ ở cuối file.
    không ở lại nhận việc; cách giữ stdin mở chạy được nhưng không ai xem được
    phiên đó.
 
-## Còn lại cho phiên trên PC
+## Kết quả trên PC (2026-11-28)
 
-1. Hệ điều hành (Windows gốc hay WSL 2) và `claude --version`.
-2. Lặp lại phép thử hai phiên và hook trên máy đó, nhất là nếu là Windows gốc:
-   lệnh hook và backend `wt` của `pwf` chưa chạy trên Windows lần nào.
-3. Gọi thử Jev bằng `TYPESAFE_API_KEY`.
-4. Tìm dự án "bvn aidd" và đọc cách nó dùng Jev.
-5. Đo graphify trên dự án đích theo [reference/graphify.md](reference/graphify.md).
+Năm việc để lại cho phiên trên PC đã làm xong. Dự án đích là một bản sao cục bộ
+của một repo C# thật (5.156 file, 4.079 file `.cs`), để không đụng repo gốc.
+
+### 1. Môi trường
+
+| Mục | Giá trị |
+|---|---|
+| Hệ điều hành | Windows gốc: Windows 10 Pro 10.0.19045. Máy có WSL 2 (Ubuntu 22.04) nhưng Claude Code chạy bên Windows |
+| Claude Code | 2.1.293, đủ mức tối thiểu 2.1.234 cho Windows gốc |
+| Python, git | 3.12.10, 2.45.2 |
+| Windows Terminal | Không có (`wt` không có trên PATH) |
+| tmux | Không có |
+
+### 2. `pwf` trên Windows
+
+`pip install -e .` cài được, 12 test ban đầu đạt. `pwf init` chạy đúng: nhận ra
+repo git, đếm file, đề xuất ba worker theo thư mục cấp hai. `pwf up` tạo đúng
+worktree và nhánh. Những chỗ hỏng:
+
+| Chỗ hỏng | Hậu quả | Xử lý |
+|---|---|---|
+| Lệnh hook ghi đường dẫn bằng dấu `\`. Claude Code trên Windows chạy hook qua Git Bash, bash nuốt dấu `\` | Lệnh thoát mã 127, không phải mã 2, nên hook **không chặn gì**: mọi tin đều đi qua | Đã sửa: lệnh hook trên Windows dùng dấu `/`. Chạy được ở Git Bash, cmd và PowerShell |
+| Không có Windows Terminal thì `pwf up` rơi về `print` | Không phiên nào được bật | Đã sửa: thêm backend `console`, mở mỗi phiên trong một cửa sổ console riêng; là mặc định khi không có `wt` |
+| Backend `print` in `cd X && claude ...` | Không dán được vào PowerShell 5.1 (không có `&&`) | Đã sửa: trên Windows in theo cú pháp PowerShell |
+| `pwf init --no-graph` báo "dưới 500 file" dù dự án có 5.156 file | Thông báo sai | Đã sửa |
+| `.gitignore` được đọc và ghi ở chế độ văn bản | Trên Windows, file dùng LF sẽ bị đổi cả file sang CRLF | Đã sửa: giữ nguyên kiểu xuống dòng |
+| `pip install graphifyy` thiếu phần phụ `mcp` | `graphify-mcp` có trên PATH nhưng thoát ngay với `ImportError`; phiên báo server `failed` và vẫn chạy tiếp, không ai biết | Đã sửa lời nhắc thành `graphifyy[mcp]`. `pwf` chưa tự kiểm tra server có khởi động được không |
+
+Sau khi sửa: 15 test đạt trên Windows.
+
+Chưa thử được: backend `wt`, vì máy không có Windows Terminal. `pwf down` và
+cột trạng thái của `pwf status` không biết phiên nào đang chạy ở backend
+`console` (chỉ tmux mới biết).
+
+### Hai phiên và hook trên Windows
+
+Lặp lại phép thử của phiên cloud, dùng đúng file settings do `pwf up` sinh ra,
+hai phiên headless model Haiku:
+
+| Câu hỏi | Kết quả trên Windows |
+|---|---|
+| Hai phiên có tên thấy nhau không | Có. `ListAgents` liệt kê `pos3-builder [68c53a]`, trạng thái `idle` |
+| Gửi và nhận tin | Có. `SendMessage` trả `success: true` và `msg_id`; phiên nhận (giữ stdin mở) mở lượt mới, thấy đúng tên người gửi và nội dung |
+| Hook chặn tin ngoài `can_send_to` | Có, sau khi sửa dấu `\`. Phiên gửi nhận lại nguyên văn lý do chặn và không thử tên khác |
+| Backend `console` | Mở được cửa sổ, tiến trình `claude` chạy với đúng tham số. Chưa có người nhìn vào cửa sổ để xác nhận hộp thoại tin cậy thư mục |
+
+Phiên của Claude Desktop cũng hiện trong `ListAgents` của các phiên thử. Tiền
+tố tên theo dự án vẫn là thứ duy nhất tách các dự án.
+
+### 3. Jev
+
+Gọi thẳng `https://api.typesafe.ai/v1/systemone` bằng khóa trong
+`TYPESAFE_API_KEY`, không qua gateway: HTTP 200 sau khoảng 0,4 giây, model trả
+lời là `jev-1.14.0`, 461 token đầu vào. Response thật và phần đối chiếu ở
+[reference/aidd-jev.md](reference/aidd-jev.md). Hai điểm khác với ghi chú cũ:
+
+- `confidence` của câu `choice` không bằng `probabilities[choice]` (0,66 so
+  với 0,77).
+- Với task mẫu đụng cả database lẫn API, câu `fits_any` chỉ được 0,53, tức rơi
+  vào vùng giữa. Router phải có nhánh cho vùng này.
+
+### 4. Dự án AIDD
+
+Ghi ở [reference/aidd-jev.md](reference/aidd-jev.md). Ba điều quyết định thiết
+kế router:
+
+- Dự án được chỉ định không cài phần Jev; bộ câu hỏi lấy từ bản gốc của bộ Kit
+  trên cùng máy.
+- Độ lớn task do một cây quyết định bốn câu hỏi chấm, không do Jev. Model tra
+  theo bảng (mức, bước).
+- Bộ Kit không có ngưỡng xác suất nào để chép. Nó lấy thẳng `choice`, mỗi câu
+  có sẵn lựa chọn "không đủ thông tin", và mặc định chỉ quan sát.
+
+### 5. Graphify
+
+Graphify 0.9.119, `GRAPHIFY_BACKEND=none`, không cài hook.
+
+| Mục | Giá trị |
+|---|---|
+| Dựng đồ thị | 116 giây cho 4.492 file, không gọi LLM |
+| Kích thước | 40.489 nút, 112.847 cạnh, 851 cụm |
+| `graph.json` | 87 MB; `GRAPH_REPORT.md` 210 KB |
+| `graphify-mcp` khởi động | Thêm khoảng 8 giây cho mỗi phiên |
+
+Phép đo: 8 câu hỏi, mỗi câu chạy hai lượt bằng Haiku, một lượt chỉ có Read,
+Grep, Glob, một lượt thêm `graphify-mcp` và một câu nhắc ưu tiên dùng đồ thị.
+Đáp án chuẩn lấy bằng grep trước khi chạy.
+
+| | Không đồ thị | Có đồ thị |
+|---|---|---|
+| Trả lời đúng | 8/8 | 8/8 |
+| Token đầu vào (kể cả cache) | 788.949 | 941.220 (+19%) |
+| Trong đó ghi cache | 79.513 | 96.925 (+22%) |
+| Token đầu ra | 6.228 | 8.087 |
+| Lượt gọi công cụ | 15 | 22 |
+| Chi phí | 0,026 USD | 0,032 USD (+22%) |
+| Thời gian trung bình mỗi câu | 9,0 giây | 17,6 giây |
+
+Theo nhóm, token đầu vào: 5 câu cấu trúc tăng từ 512.602 lên 700.123; 3 câu
+định vị chỗ sửa giảm từ 276.347 xuống 241.097, nhưng cả ba lượt đó đều không
+gọi đồ thị lần nào, nên chênh lệch này là nhiễu giữa các lượt chạy.
+
+Dù được nhắc, Haiku chỉ gọi đồ thị ở 3 trên 8 lượt (4 lời gọi), và lượt nào
+gọi đồ thị cũng grep lại sau đó.
+
+Kết luận: theo tiêu chí trong graphify.md (token không giảm rõ ở nhóm câu hỏi
+cấu trúc thì tắt), **để graphify tắt cho dự án này**. Với mã C# đặt tên rõ
+ràng, grep trả lời các câu "ai implement, ai gọi" trong một hoặc hai lượt.
+
+Giới hạn của phép đo: câu hỏi do phiên này tự soạn, không phải task thật đã làm
+xong; toàn câu hỏi tra cứu, không có lượt sửa mã nào; mỗi câu chỉ chạy một lần
+mỗi bên; chỉ đo Haiku. Chưa đo loại câu hỏi mà grep yếu, ví dụ đường đi qua
+nhiều tầng hoặc phạm vi ảnh hưởng của một thay đổi.
+
+## Còn lại
+
+1. Thử backend `wt` trên máy có Windows Terminal.
+2. Mở cụm phiên tương tác bằng `pwf up` và làm một task thật từ đầu đến cuối,
+   có người nhìn các cửa sổ.
+3. `pwf` nên kiểm tra `graphify-mcp` khởi động được trước khi thêm
+   `--mcp-config`, và biết phiên nào đang chạy ở backend `console`.
+4. Nếu muốn đo lại graphify: dùng task thật, thêm câu hỏi nhiều tầng, và đo cả
+   Sonnet.

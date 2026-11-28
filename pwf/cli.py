@@ -28,7 +28,8 @@ def build_parser() -> argparse.ArgumentParser:
                        ("status", "xem trạng thái")):
         c = sub.add_parser(name, help=text)
         c.add_argument("--backend", choices=launch.BACKENDS, default=None,
-                       help="tmux, wt (Windows Terminal) hoặc print (chỉ in lệnh)")
+                       help="tmux, wt (Windows Terminal), console (mỗi phiên một "
+                            "cửa sổ console Windows) hoặc print (chỉ in lệnh)")
         if name != "status":
             c.add_argument("sessions", nargs="*", help="chỉ các phiên này")
 

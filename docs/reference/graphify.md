@@ -1,8 +1,10 @@
 # Graphify
 
 Nguồn: README và `BENCHMARKS.md` của repo, trang PyPI, đọc ngày 2026-11-25. Các
-bài đánh giá bên ngoài mới chỉ đọc qua phần trích trong kết quả tìm kiếm. Chưa
-cài hay chạy thử.
+bài đánh giá bên ngoài mới chỉ đọc qua phần trích trong kết quả tìm kiếm. Đã
+cài và đo trên một dự án C# 5.156 file ngày 2026-11-28: token không giảm, xem
+mục 5 trong [../phase0-results.md](../phase0-results.md). Cài bằng
+`pip install "graphifyy[mcp]"`; thiếu `[mcp]` thì `graphify-mcp` không chạy.
 
 ## Kết luận
 

@@ -1,8 +1,9 @@
 # Jev (TypeSafe AI): ghi chú API
 
 Nguồn: tài liệu chính thức tại <https://docs.typesafe.ai>, đọc ngày 2026-11-25.
-Mục lục đầy đủ cho máy đọc: <https://docs.typesafe.ai/llms.txt>. Chưa có lời
-gọi API nào được chạy thử.
+Mục lục đầy đủ cho máy đọc: <https://docs.typesafe.ai/llms.txt>. Request mẫu
+bên dưới đã chạy thật ngày 2026-11-28; response thật ở
+[aidd-jev.md](aidd-jev.md), mục "Một response thật".
 
 ## Jev là gì
 
@@ -50,8 +51,8 @@ Tên kiểu viết thường. `instructions` là câu hỏi mà model trả lờ
 
 ## Ví dụ request cho router
 
-Tự soạn theo cấu trúc trong tài liệu, chưa chạy thử. Tên phiên và mô tả là giả
-định.
+Tự soạn theo cấu trúc trong tài liệu; đã chạy thật ngày 2026-11-28 và được
+HTTP 200. Tên phiên và mô tả là giả định.
 
 ```bash
 curl https://api.typesafe.ai/v1/systemone \
@@ -118,7 +119,8 @@ Các con số trong response trên là minh họa, không phải kết quả th�
 ## Cách đọc kết quả
 
 - **`choice`:** dùng `probabilities[choice]`, tức xác suất lựa chọn đó đúng.
-  `confidence` của `choice` được tính từ chính số này. Ví dụ ngưỡng trong tài
+  `confidence` là một số khác: trong lời gọi thật, lựa chọn có xác suất 0,77
+  đi kèm `confidence` 0,66. Ví dụ ngưỡng trong tài
   liệu: dưới 0,7 thì không hành động; việc rủi ro cao cần trên 0,9.
 - **`noul`:** trên 0,7 là có, dưới 0,3 là không; khoảng giữa cần nhánh xử lý
   riêng, không làm tròn về một phía.

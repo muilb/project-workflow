@@ -124,3 +124,28 @@ def test_up_print_creates_worktrees_and_is_repeatable(repo):
     out = []
     launch.status(team, "print", say=out.append)
     assert any("pwf/shop-builder, 0 file" in l for l in out)
+
+
+def test_hook_command_on_windows_survives_git_bash():
+    cmd = launch.hook_command(
+        [r"C:\Program Files\Python312\python.exe", "-m", "pwf", "guard",
+         "--root", r"D:\Work\shop", "--session", "shop-backend"], windows=True)
+    # Git Bash nuốt dấu `\`, nên lệnh hook trên Windows chỉ được dùng dấu `/`.
+    assert "\\" not in cmd
+    assert cmd.startswith('"C:/Program Files/Python312/python.exe" -m pwf guard')
+    assert "--root D:/Work/shop --session shop-backend" in cmd
+
+
+def test_print_command_on_windows_is_powershell():
+    line = launch.print_command(r"D:\Work\my shop", [r"C:\bin\claude.exe", "--name", "shop-a"],
+                                windows=True)
+    assert line == r"Set-Location 'D:\Work\my shop'; & C:\bin\claude.exe --name shop-a"
+    assert "&&" not in line  # PowerShell 5.1 không có `&&`
+
+
+def test_gitignore_keeps_crlf(tmp_path):
+    (tmp_path / ".gitignore").write_bytes(b"bin/\r\nobj/\r\n")
+    project.update_gitignore(tmp_path)
+    data = (tmp_path / ".gitignore").read_bytes()
+    assert data.endswith(b"graphify-out/\r\n")
+    assert data.count(b"\n") == data.count(b"\r\n") == 5
