@@ -258,6 +258,9 @@ def preview(team: Team, sender: str, to: str, text: str, router: Optional[JevRou
     msg, err = messages.validate(text, me.role, target.role)
     if err:
         return {"action": "block", "applied": True, "to": to, "reason": err}
+    if msg.type != "assign" and messages.state(team.root, msg.task) == "đã hủy":
+        return {"action": "block", "applied": True, "to": to,
+                "reason": f"Task {msg.task} đã bị người dùng hủy."}
     if messages.count(team.root, msg.task) >= team.messages_per_task and msg.type != "signoff":
         return {"action": "block", "applied": True, "to": to,
                 "reason": f"Task {msg.task} đã chạm giới hạn {team.messages_per_task} tin."}

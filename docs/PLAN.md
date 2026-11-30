@@ -157,6 +157,13 @@ trong lần thử để `inbound: accept`; với `hold` mặc định thì cần
   (`assign`); builder → architect và worker → builder (`result`, `blocked`).
 - Tin được cho qua ghi vào `.workflow/log/messages.jsonl`; `pwf tasks` cho biết
   trạng thái mới nhất của từng task.
+- Mỗi task một nhánh `pwf/<mã-task>`, tách từ nhánh chính, do phiên trực tiếp
+  sửa mã tạo ra; builder gộp nhánh đó vào nhánh mình đang đứng. Đây là cách
+  các phiên tự làm trong lần chạy task thật, nay ghi vào prompt vai trò. Tin
+  `assign` có thêm trường không bắt buộc `Nhánh`.
+- `pwf cancel <mã-task>` đóng một task bị bỏ: mọi tin về task đó bị chặn, trừ
+  một tin `assign` mới (mở lại task).
+- Sổ tin ghi một tin lúc hook cho qua, không phải lúc tin tới nơi.
 
 - Bốn mẫu tin cố định: giao việc, kết quả, bị chặn, ký duyệt.
 - Luồng chuẩn: builder giao việc → worker báo kết quả → architect kiểm tra diff
@@ -237,7 +244,10 @@ chặn và dừng lại báo người dùng.
 
 Các mục gốc của giai đoạn này:
 
-- Architect để `crossSessionInbound` là `hold`, worker để `accept`.
+- Mọi phiên để `crossSessionInbound` là `accept`. Kế hoạch ban đầu để architect
+  ở `hold`, nhưng lần làm task thật ngày 2026-11-30 cho thấy tin bị giữ không
+  có thao tác thả trong cửa sổ phiên (Claude Code 2.1.293), nên tin gửi cho
+  architect không bao giờ tới. `pwf check` cảnh báo phiên nào để `hold`.
 - Không phiên nào chạy ở chế độ bỏ qua quyền.
 - Giới hạn số lần chuyển tiếp của một tin để tránh hai phiên nhắn qua lại vô
   hạn.
@@ -251,6 +261,8 @@ Các mục gốc của giai đoạn này:
 chặn, tin gửi `alpha-backend` tới nơi, và dự án beta không nhận gì.
 
 - `pwf init --workers N` bật sẵn N worker theo các thư mục lớn nhất.
+- `pwf status` báo worktree nào còn sót `index.lock` (phiên bị ngắt lúc git
+  đang chạy; mọi lệnh git ghi vào đó lỗi cho tới khi gỡ file).
 - `pwf status` là bảng trạng thái của cả cụm: phiên, số commit chưa gộp của
   từng worktree, task đang mở, tổng hợp router. `--watch <giây>` làm mới liên
   tục.

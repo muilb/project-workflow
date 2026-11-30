@@ -54,8 +54,11 @@ def run(team: Team, version: Optional[Tuple[int, ...]] = None, env=None) -> List
                                        f"mật khẩu. Khóa Jev chỉ đặt trong biến môi trường {KEY_ENV}."))
 
     for s in team.sessions:
-        if s.role == "architect" and s.inbound != "hold":
-            out.append((WARN, f"{s.name}: architect nên để inbound là hold, để tin đến chờ bạn xem."))
+        if s.role != "worker" and s.inbound != "accept":
+            # Thử thật trên Claude Code 2.1.293: tin bị giữ chỉ hiện một dòng thông
+            # báo, không có thao tác thả, nên tin không bao giờ tới phiên.
+            out.append((WARN, f"{s.name}: inbound là {s.inbound} nên tin gửi tới phiên này bị giữ "
+                              "lại và không tới nơi; cửa sổ phiên chưa có cách thả tin."))
         if s.role == "worker" and s.inbound != "accept":
             out.append((WARN, f"{s.name}: worker để inbound là {s.inbound} sẽ không tự nhận việc."))
         if s.role == "worker" and not s.scope:

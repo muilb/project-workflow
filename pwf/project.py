@@ -141,7 +141,7 @@ def render_team(prefix: str, main_branch: str, dirname: str, areas: List[tuple],
         "    role: architect\n"
         "    model: opus\n"
         "    permission_mode: default\n"
-        "    inbound: hold            # tin đến được giữ lại chờ bạn thả\n"
+        "    inbound: accept          # hold giữ tin lại, nhưng cửa sổ phiên chưa có cách thả\n"
         f"    can_send_to: [{prefix}-builder]\n"
         "\n"
         f"  - name: {prefix}-builder\n"

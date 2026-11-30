@@ -56,6 +56,12 @@ def check(payload: dict, team: team_mod.Team, sender: str,
     msg, err = messages.validate(text, me.role, team.session(target).role)
     if err:
         return Outcome(block=err)
+    # Task người dùng đã hủy: chỉ một tin giao việc mới mở lại được nó.
+    if msg.type != "assign" and messages.state(team.root, msg.task) == "đã hủy":
+        return Outcome(block=(
+            f"Task {msg.task} đã bị người dùng hủy. Dừng việc đang làm cho task này, "
+            f"không gửi thêm tin về nó, và để nguyên các thay đổi chưa commit cho người dùng xem."
+        ))
     # Chặn hai phiên nhắn qua lại vô hạn về cùng một task. Tin ký duyệt vẫn đi
     # được, vì nó khép task lại.
     if msg.type != "signoff" and messages.count(team.root, msg.task) >= team.messages_per_task:

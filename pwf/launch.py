@@ -287,6 +287,12 @@ def down(team: Team, backend: str, only: Optional[List[str]] = None, say=print) 
     return 0
 
 
+def stale_lock(path: Path) -> bool:
+    """Worktree còn `index.lock`: mọi lệnh git ghi vào đó sẽ lỗi cho tới khi gỡ file."""
+    r = _git(path, "rev-parse", "--absolute-git-dir")
+    return r.returncode == 0 and (Path(r.stdout.strip()) / "index.lock").exists()
+
+
 def status(team: Team, backend: str, say=print) -> int:
     """Bảng trạng thái của cả cụm: phiên, task đang mở, router."""
     running = tmux_windows(team) if backend == "tmux" else None
@@ -304,11 +310,16 @@ def status(team: Team, backend: str, say=print) -> int:
             head = _git(path, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
             ahead = _git(path, "rev-list", "--count", f"{team.main_branch}..HEAD").stdout.strip()
             tree = f"{head}, {ahead or '?'} commit chưa gộp, {dirty} file chưa commit"
+        if stale_lock(path):
+            tree += " · CÒN index.lock: git đang chạy, hoặc một phiên bị ngắt giữa chừng"
         say(f"  {s.name:<28} {s.role:<10} {s.model:<8} {state:<5} {tree}")
 
     rows = messages.tasks(team.root)
-    open_rows = [e for e in rows if e["state"] != "xong"]
-    say(f"Task: {len(open_rows)} đang mở, {len(rows) - len(open_rows)} đã xong")
+    open_rows = [e for e in rows if e["state"] not in messages.CLOSED]
+    done = sum(1 for e in rows if e["state"] == "xong")
+    cancelled = len(rows) - len(open_rows) - done
+    say(f"Task: {len(open_rows)} đang mở, {done} đã xong"
+        + (f", {cancelled} đã hủy" if cancelled else ""))
     for e in open_rows:
         mark = "  (chạm giới hạn tin)" if e["count"] >= team.messages_per_task else ""
         say(f"  {e['task']:<14} {e['state']:<9} {e['from']} → {e['to']} "

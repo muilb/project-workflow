@@ -73,12 +73,12 @@ def findings(repo, version=OK_VERSION, env=None):
 def test_check_flags_weak_guardrails(repo):
     def weaken(d):
         d["router"] = "jev"
-        d["sessions"][0]["inbound"] = "accept"
+        d["sessions"][0]["inbound"] = "hold"
         d["sessions"][2].update(inbound="hold", scope=[], permission_mode="auto")
     edit(repo, weaken)
     (repo / ".gitignore").write_text("", encoding="utf-8")
     text = "\n".join(t for _, t in findings(repo))
-    for needle in ("architect nên để inbound là hold", "sẽ không tự nhận việc", "chưa có scope",
+    for needle in ("shop-architect: inbound là hold", "sẽ không tự nhận việc", "chưa có scope",
                    "permission_mode auto", ".gitignore thiếu", "TYPESAFE_API_KEY"):
         assert needle in text
     assert all(level == checks.WARN for level, _ in findings(repo))
@@ -126,3 +126,64 @@ def test_check_router_warnings_follow_mode_and_descriptions(repo):
     assert "sẽ bị chặn" in "\n".join(t for _, t in findings(repo))
     edit(repo, lambda d: d["sessions"][2].update(description="API và nghiệp vụ"))
     assert findings(repo, env={"TYPESAFE_API_KEY": "x"}) == []
+
+
+# ---------- sau lần làm task thật với cụm phiên tương tác ----------
+
+def test_architect_accepts_messages_by_default_and_hold_is_flagged(repo):
+    team = team_mod.load(repo)
+    assert team.session("shop-architect").inbound == "accept"
+    assert findings(repo) == []
+    edit(repo, lambda d: d["sessions"][0].update(inbound="hold"))
+    assert any("shop-architect: inbound là hold" in t for _, t in findings(repo))
+
+
+def test_cancel_closes_task_and_blocks_followups(repo, monkeypatch, capsys):
+    monkeypatch.chdir(repo)
+    assert ping_pong(repo, 1) == [0]
+    assert cli.main(["cancel", "T-404"]) == 1
+    assert cli.main(["cancel", "T-1"]) == 0
+    assert messages.state(repo, "T-1") == "đã hủy"
+    code, err = run_guard(repo, "shop-backend", {"to": "shop-builder", "message": RESULT})
+    assert code == 2 and "đã bị người dùng hủy" in err
+    out = []
+    launch.status(team_mod.load(repo), "print", say=out.append)
+    assert "Task: 0 đang mở, 0 đã xong, 1 đã hủy" in out
+    capsys.readouterr()
+    cli.main(["tasks"])
+    assert "đã hủy" in capsys.readouterr().out
+    # Một tin giao việc mới cùng mã mở lại task.
+    assert run_guard(repo, "shop-builder", {"to": "shop-backend", "message": ASSIGN})[0] == 0
+    assert messages.state(repo, "T-1") == "đang làm"
+    assert run_guard(repo, "shop-backend", {"to": "shop-builder", "message": RESULT})[0] == 0
+    # Task đã ký duyệt xong thì không hủy được.
+    run_guard(repo, "shop-builder", {"to": "shop-architect", "message": RESULT})
+    assert run_guard(repo, "shop-architect", {"to": "shop-builder", "message": SIGNOFF})[0] == 0
+    assert cli.main(["cancel", "T-1"]) == 1 and messages.state(repo, "T-1") == "xong"
+    assert "xong, không hủy được" in capsys.readouterr().err
+
+
+def test_assign_accepts_branch_field_and_prompts_describe_task_branches(repo):
+    msg, err = messages.parse(ASSIGN + "\nNhánh: pwf/T-1")
+    assert err is None and msg.fields["Nhánh"] == "pwf/T-1"
+    team = team_mod.load(repo)
+    worker = launch.role_prompt(team, team.session("shop-backend"))
+    builder = launch.role_prompt(team, team.session("shop-builder"))
+    assert "git switch -c <nhánh> main" in worker and "pwf/<mã-task>" in worker
+    assert "không tạo hay checkout nhánh cùng tên" in builder
+    assert "Nhánh: <" in builder and "{{" not in worker + builder
+
+
+def test_status_flags_leftover_index_lock(repo):
+    team = team_mod.load(repo)
+    launch.up(team, "print", say=lambda *_: None)
+    tree = team.cwd(team.session("shop-builder"))
+    assert not launch.stale_lock(tree)
+    import subprocess
+    gitdir = subprocess.run(["git", "-C", str(tree), "rev-parse", "--absolute-git-dir"],
+                            capture_output=True, text=True).stdout.strip()
+    (launch.Path(gitdir) / "index.lock").write_text("", encoding="utf-8")
+    out = []
+    launch.status(team, "print", say=out.append)
+    flagged = [l for l in out if "CÒN index.lock" in l]
+    assert len(flagged) == 1 and "shop-builder" in flagged[0]

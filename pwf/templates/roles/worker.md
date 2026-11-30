@@ -11,8 +11,12 @@ và báo builder thay vì tự sửa.
 ## Cách làm
 
 - Đọc file thật trước khi sửa.
-- Làm đúng một task được giao, commit vào nhánh của worktree này, không push và
-  không đụng nhánh `{{main_branch}}`.
+- Mỗi task một nhánh. Tạo nhánh ghi trong trường `Nhánh` của tin giao việc;
+  nếu tin không ghi thì dùng `pwf/<mã-task>`. Tách nhánh từ `{{main_branch}}`
+  ngay trong worktree này (`git switch -c <nhánh> {{main_branch}}`). Được giao
+  lại cùng mã task thì làm tiếp trên nhánh đã có.
+- Làm đúng một task được giao, commit vào nhánh đó, không push và không commit
+  vào `{{main_branch}}`.
 - Xong thì gửi builder tin `result`. Không làm được, hoặc cần hỏi lại, thì
   gửi tin `blocked` và chờ.
 

@@ -39,7 +39,8 @@ TYPES: Dict[str, MessageType] = {
             (("Mục tiêu", "việc cần làm, trong một hai câu"),
              ("File", "các file hoặc thư mục liên quan"),
              ("Xong khi", "điều kiện kiểm tra được, ví dụ test nào phải qua")),
-            (("Ngữ cảnh", "phần trích từ đồ thị hoặc ghi chú thiết kế, nếu có"),),
+            (("Nhánh", "nhánh để commit; mặc định `pwf/<mã-task>`"),
+             ("Ngữ cảnh", "phần trích từ đồ thị hoặc ghi chú thiết kế, nếu có")),
         ),
         MessageType(
             "result", "Kết quả",
@@ -198,10 +199,16 @@ def tasks(root: Path) -> List[dict]:
             if prev:
                 prev["count"] = 0
             continue
+        if e.get("type") == "cancel":
+            if prev:
+                prev["cancelled"] = True
+            continue
         e["count"] = prev.get("count", 0) + 1
         latest[e["task"]] = e
     for e in latest.values():
-        if e["type"] == "signoff":
+        if e.get("cancelled"):
+            e["state"] = "đã hủy"
+        elif e["type"] == "signoff":
             e["state"] = "xong" if e.get("decision") == "approved" else "trả lại"
         else:
             e["state"] = STATE.get(e["type"], e["type"])
@@ -212,11 +219,29 @@ def count(root: Path, task: str) -> int:
     return next((e["count"] for e in tasks(root) if e["task"] == task), 0)
 
 
+CLOSED = ("xong", "đã hủy")
+
+
+def state(root: Path, task: str) -> Optional[str]:
+    return next((e["state"] for e in tasks(root) if e["task"] == task), None)
+
+
+def cancel(root: Path, task: str) -> bool:
+    """Đóng một task bị bỏ. Trả về False nếu task chưa có trong sổ hoặc đã đóng."""
+    if state(root, task) in CLOSED:
+        return False
+    return _mark(root, task, "cancel")
+
+
 def reopen(root: Path, task: str) -> bool:
     """Đặt lại bộ đếm tin của một task. Trả về False nếu task chưa có trong sổ."""
+    return _mark(root, task, "reopen")
+
+
+def _mark(root: Path, task: str, kind: str) -> bool:
     if not any(e["task"] == task for e in tasks(root)):
         return False
     with log_path(root).open("a", encoding="utf-8") as f:
         f.write(json.dumps({"time": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                            "type": "reopen", "task": task}) + "\n")
+                            "type": kind, "task": task}) + "\n")
     return True

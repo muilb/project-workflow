@@ -43,6 +43,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     o = sub.add_parser("reopen", help="đặt lại bộ đếm tin của một task đã chạm giới hạn")
     o.add_argument("task")
+    x = sub.add_parser("cancel", help="đóng một task bị bỏ; các phiên không gửi tiếp được về nó")
+    x.add_argument("task")
     sub.add_parser("router-stats", help="tổng hợp log quyết định của router")
     sub.add_parser("check", help="rà cấu hình và rào chắn của dự án")
 
@@ -99,6 +101,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             if not messages.reopen(team.root, args.task):
                 raise team_mod.TeamError(f"Không có task '{args.task}' trong sổ tin")
             print(f"{args.task}: đã mở lại")
+            return 0
+        if args.cmd == "cancel":
+            if not messages.cancel(team.root, args.task):
+                now = messages.state(team.root, args.task)
+                raise team_mod.TeamError(f"Task '{args.task}' {now}, không hủy được" if now
+                                         else f"Không có task '{args.task}' trong sổ tin")
+            print(f"{args.task}: đã hủy. Các phiên đang làm task này không tự dừng; "
+                  "hãy bảo chúng dừng, hoặc chúng sẽ bị chặn ở tin kế tiếp.")
             return 0
         if args.cmd == "check":
             findings = checks.run(team)

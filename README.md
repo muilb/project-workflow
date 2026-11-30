@@ -46,13 +46,15 @@ Jev và ghi log, không chặn hay đổi gì. Đặt `mode: enforce` trong
 
 `pwf check` rà cấu hình và chạy trước mỗi `pwf up`. Mỗi task dừng lại sau 12
 tin để hai phiên không nhắn qua lại mãi; mở lại bằng `pwf reopen <mã-task>`.
+Bỏ một task giữa chừng thì đóng nó bằng `pwf cancel <mã-task>`.
 
 `pwf init --workers 3` bật sẵn ba worker. `pwf status --watch 5` là bảng trạng
 thái của cả cụm. `pwf router-stats` tổng hợp log quyết định của router.
 
 Mọi giai đoạn trong kế hoạch đã có mã. Đã chạy trên Linux và Windows 10, và router đã
-gọi Jev thật ở chế độ chỉ quan sát. Còn thiếu: làm một task thật với cụm phiên
-tương tác, và chỉnh ngưỡng router theo log thật.
+gọi Jev thật ở chế độ chỉ quan sát. Còn thiếu: một task thật với cụm
+phiên tương tác đã đi hết vòng trên Windows. Còn thiếu: chỉnh ngưỡng router
+theo log thật.
 Xem [docs/phase0-results.md](docs/phase0-results.md).
 
 ## Đọc theo thứ tự
