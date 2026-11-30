@@ -113,6 +113,7 @@ def render_team(prefix: str, main_branch: str, dirname: str, areas: List[tuple],
             f"    worktree: ../{dirname}.worktrees/{short}\n"
             f"    can_send_to: [{prefix}-builder]\n"
             f"    scope: [{area}/]\n"
+            f"    # description: mô tả ngắn việc của phiên; router gửi nó cho Jev thay cho scope\n"
         )
         if commented:
             text = "".join(f"  # {line[2:]}" if line.strip() else line

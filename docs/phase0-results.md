@@ -260,15 +260,17 @@ Khi không có khóa: `pwf check` cảnh báo, `pwf route` in `action: block,
 applied: false` với `error: RouterError: Chưa đặt biến môi trường
 TYPESAFE_API_KEY`.
 
-Ghi nhận, chưa sửa:
+Ghi nhận từ lần thử này:
 
 - Worker không có `description` thì `scope` (đường dẫn thật trong dự án) được
   gửi cho Jev. Lần thử này đặt `description` trung tính để tên thư mục của dự
-  án không rời máy. Nên coi `description` là bắt buộc khi bật router, hoặc để
-  `pwf check` cảnh báo.
-- Cảnh báo của `pwf check` nói "mọi tin giao việc cho worker sẽ bị chặn" khi
-  thiếu khóa, nhưng ở `mode: observe` thì không tin nào bị chặn.
-- `pwf status` in `redirect 1` mà không nói quyết định đó chưa được áp dụng.
+  án không rời máy. Đã sửa: `pwf check` cảnh báo từng worker thiếu
+  `description` khi bật router, và `pwf init` ghi sẵn dòng gợi ý trong
+  `team.yaml`. Router vẫn gửi `scope` nếu bỏ qua cảnh báo.
+- Cảnh báo thiếu khóa của `pwf check` nói mọi tin giao việc sẽ bị chặn, dù ở
+  `mode: observe` không tin nào bị chặn. Đã sửa: lời cảnh báo theo đúng chế độ.
+- `pwf status` in `redirect 1` mà không nói quyết định đó chưa được áp dụng. Đã
+  sửa: in `redirect (chỉ quan sát) 1`.
 - Bốn tin thử là tin soạn sẵn, rõ ràng. Chưa có tin nào rơi vào vùng giữa, nên
   các ngưỡng trong `router.yaml` chưa được kiểm tra bằng số liệu thật.
 
@@ -283,5 +285,3 @@ Ghi nhận, chưa sửa:
    Sonnet.
 5. Chạy router ở `mode: observe` trên một cụm phiên làm task thật, rồi xem
    `pwf router-stats` trước khi chỉnh ngưỡng hay bật `enforce`.
-6. Quyết định cách xử lý ba điểm đầu trong danh sách "ghi nhận, chưa sửa" của
-   router ở trên.

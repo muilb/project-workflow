@@ -165,8 +165,9 @@ chạy thử đoạn architect ký duyệt với phiên thật.
 
 Đã có mã (`pwf/router.py`, `pwf/templates/router.yaml`), tắt theo mặc định; bật
 bằng `router: jev` trong `team.yaml`. Dạng response đã đối chiếu với một lời gọi
-Jev thật từ PC ngày 2026-11-28 và khớp; chính `pwf route` thì chưa chạy với Jev
-thật. Các ngưỡng vẫn chưa chỉnh theo số liệu.
+Jev thật từ PC ngày 2026-11-28 và khớp. Ngày 2026-11-30 `pwf route` và hook đã
+chạy với Jev thật trên Windows ở chế độ observe, bốn tin soạn sẵn, không lỗi.
+Các ngưỡng vẫn chưa chỉnh theo số liệu.
 
 Sau khi đối chiếu với Jev thật và bộ Kit AIDD
 ([reference/aidd-jev.md](reference/aidd-jev.md)):
@@ -270,8 +271,8 @@ Các mục gốc của giai đoạn này:
   nhiễu vẫn có thể kéo các phiên khác đi sai hướng.
 - Các phiên nhắn qua lại lâu vẫn tính vào mức sử dụng.
 - Alias `jev-latest` có thể đổi model, làm lệch các ngưỡng đã chỉnh.
-- Mã giai đoạn 2 đến 5 (mẫu tin, router, giới hạn tin, `pwf check`) chưa chạy
-  trên Windows; phiên trên PC mới thử mã giai đoạn 1.
+- Trên Windows mới thử bằng phiên headless. Chưa có lần nào mở cụm phiên tương
+  tác bằng `pwf up` và làm một task thật từ đầu đến cuối.
 - Trên dự án C# 5.156 file, graphify không giảm token (phép đo nhỏ, chỉ
   Haiku). Để tắt cho dự án đó.
 - Hook chặn cả `SendMessage` tới subagent của chính phiên đó, vì không phân

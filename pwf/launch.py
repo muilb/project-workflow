@@ -295,7 +295,9 @@ def status(team: Team, backend: str, say=print) -> int:
         log = router_mod.read_log(team.root)
         by = {}
         for d in log:
-            by[d["action"]] = by.get(d["action"], 0) + 1
+            # Ở chế độ observe, quyết định chặn hay đổi hướng chỉ được ghi lại.
+            key = d["action"] if d.get("applied", True) else f"{d['action']} (chỉ quan sát)"
+            by[key] = by.get(key, 0) + 1
         errors = sum(1 for d in log if d.get("error"))
         parts = ", ".join(f"{k} {v}" for k, v in sorted(by.items())) or "chưa có quyết định"
         say(f"Router: {team.router} · {parts}" + (f" · {errors} lỗi" if errors else ""))

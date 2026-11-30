@@ -125,3 +125,12 @@ def test_router_stats_with_empty_log(repo, monkeypatch, capsys):
     monkeypatch.chdir(repo)
     assert cli.main(["router-stats"]) == 0
     assert "Chưa có quyết định" in capsys.readouterr().out
+
+
+def test_status_separates_observed_from_applied_decisions(team2):
+    (team2 / ".workflow" / "thresholds.yaml").write_text("", encoding="utf-8")
+    r = router.JevRouter(router.load_config(team2), post=FakeJev(ans=answers(choice="shop-web", p=0.95)))
+    send(team2, r)
+    out = []
+    launch.status(team_mod.load(team2), "print", say=out.append)
+    assert "Router: jev · redirect (chỉ quan sát) 1" in out

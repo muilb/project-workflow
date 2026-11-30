@@ -8,7 +8,7 @@ import subprocess
 from typing import List, Optional, Tuple
 
 from .project import GITIGNORE_LINES
-from .router import KEY_ENV, OVERRIDE_FILE
+from .router import KEY_ENV, OVERRIDE_FILE, RouterError, load_config
 from .team import TEAM_FILE, WORKFLOW_DIR, Team
 
 ERROR, WARN = "LỖI", "CẢNH BÁO"
@@ -77,8 +77,20 @@ def run(team: Team, version: Optional[Tuple[int, ...]] = None, env=None) -> List
     if missing:
         out.append((WARN, f".gitignore thiếu: {', '.join(missing)} (chạy lại `pwf init`)."))
 
-    if team.router == "jev" and not env.get(KEY_ENV):
-        out.append((WARN, f"router là jev nhưng chưa đặt {KEY_ENV}; mọi tin giao việc cho worker sẽ bị chặn."))
+    if team.router == "jev":
+        try:
+            enforce = load_config(team.root).get("mode") == "enforce"
+        except RouterError as e:
+            out.append((ERROR, str(e)))
+            enforce = False
+        if not env.get(KEY_ENV):
+            effect = ("mọi tin giao việc cho worker sẽ bị chặn" if enforce
+                      else "router không hỏi được Jev và chỉ ghi lỗi vào log")
+            out.append((WARN, f"router là jev nhưng chưa đặt {KEY_ENV}; {effect}."))
+        for s in team.sessions:
+            if s.role == "worker" and not s.description:
+                out.append((WARN, f"{s.name}: chưa có description, nên router gửi scope (đường dẫn "
+                                  "thật trong dự án) cho Jev. Thêm description để mô tả phiên."))
     return out
 
 

@@ -115,3 +115,14 @@ def test_reopen_and_tasks_commands(repo, monkeypatch, capsys):
     capsys.readouterr()
     cli.main(["tasks"])
     assert "0/12 tin" in capsys.readouterr().out
+
+
+def test_check_router_warnings_follow_mode_and_descriptions(repo):
+    edit(repo, lambda d: d.update(router="jev"))
+    text = "\n".join(t for _, t in findings(repo))
+    assert "chỉ ghi lỗi vào log" in text and "sẽ bị chặn" not in text
+    assert "shop-backend: chưa có description" in text
+    (repo / ".workflow" / "thresholds.yaml").write_text("mode: enforce\n", encoding="utf-8")
+    assert "sẽ bị chặn" in "\n".join(t for _, t in findings(repo))
+    edit(repo, lambda d: d["sessions"][2].update(description="API và nghiệp vụ"))
+    assert findings(repo, env={"TYPESAFE_API_KEY": "x"}) == []
