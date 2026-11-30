@@ -18,7 +18,8 @@ from typing import Callable, Dict, List, Optional
 
 import yaml
 
-from .team import WORKFLOW_DIR, Session, Team
+from . import messages
+from .team import WORKFLOW_DIR, Session, Team, TeamError
 
 KEY_ENV = "TYPESAFE_API_KEY"
 OVERRIDE_FILE = "thresholds.yaml"
@@ -245,3 +246,26 @@ def stats(decisions: List[dict], messages_log: List[dict], thresholds: dict) -> 
             out["suspects"].append({"task": d["task"], "to": d["final_to"],
                                     "action": d["action"], "state": d.get("state", "")})
     return out
+
+
+def preview(team: Team, sender: str, to: str, text: str, router: Optional[JevRouter] = None) -> dict:
+    """Một tin sẽ được hook xử lý thế nào. Không gửi, không ghi sổ hay log."""
+    me = team.session(sender)
+    if to not in me.can_send_to:
+        return {"action": "block", "applied": True, "to": to,
+                "reason": f"{sender} chỉ được gửi tới: {', '.join(me.can_send_to) or '(không có)'}."}
+    target = team.session(to)
+    msg, err = messages.validate(text, me.role, target.role)
+    if err:
+        return {"action": "block", "applied": True, "to": to, "reason": err}
+    if messages.count(team.root, msg.task) >= team.messages_per_task and msg.type != "signoff":
+        return {"action": "block", "applied": True, "to": to,
+                "reason": f"Task {msg.task} đã chạm giới hạn {team.messages_per_task} tin."}
+    if team.router == "none" and router is None:
+        return {"action": "allow", "applied": True, "to": to,
+                "reason": "tin đúng mẫu; router đang tắt"}
+    router = router or JevRouter(load_config(team.root))
+    routed = msg.type == "assign" and target.role == "worker"
+    d = router.decide(text, to, candidates_for(team, me) if routed else {})
+    return {"action": d.action, "applied": d.applied, "to": d.to or to, "reason": d.reason,
+            "model": d.model, "error": d.error, "answers": d.answers}

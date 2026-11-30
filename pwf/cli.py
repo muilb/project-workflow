@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
-from . import __version__, checks, guard, launch, messages, project
+from . import __version__, checks, guard, launch, mcp_server, messages, project
 from . import router as router_mod
 from . import team as team_mod
 
@@ -51,6 +51,10 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--to", required=True, help="tên phiên định gửi")
     r.add_argument("text", help="nội dung tin; '-' để đọc từ stdin")
 
+    m = sub.add_parser("mcp", help="MCP server cho công cụ route (Claude Code gọi)")
+    m.add_argument("--root", required=True)
+    m.add_argument("--session", required=True)
+
     h = sub.add_parser("guard", help="hook PreToolUse cho SendMessage (Claude Code gọi)")
     h.add_argument("--root", required=True)
     h.add_argument("--session", required=True)
@@ -58,15 +62,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def route(team, sender: str, to: str, text: str) -> int:
-    """Chạy đúng bước router của hook nhưng không gửi và không ghi sổ."""
-    r = router_mod.JevRouter(router_mod.load_config(team.root))
-    me, target = team.session(sender), team.session(to)
-    routed = text.lstrip().startswith("[pwf:assign]") and target.role == "worker"
-    d = r.decide(text, to, router_mod.candidates_for(team, me) if routed else {})
-    print(json.dumps({"action": d.action, "applied": d.applied, "to": d.to or to, "reason": d.reason,
-                      "model": d.model, "error": d.error, "answers": d.answers},
-                     ensure_ascii=False, indent=2))
-    return 2 if d.action == "block" and d.applied else 0
+    """Chạy đúng các bước của hook nhưng không gửi và không ghi sổ."""
+    out = router_mod.preview(team, sender, to, text)
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 2 if out["action"] == "block" and out["applied"] else 0
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -87,6 +86,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.cmd == "init":
             project.init(Path(args.path), args.prefix, args.graph, workers=args.workers)
             return 0
+        if args.cmd == "mcp":
+            return mcp_server.serve(Path(args.root), args.session)
         if args.cmd == "guard":
             return guard.main(args.root, args.session)
         team = team_mod.load(team_mod.find_root(Path.cwd()))

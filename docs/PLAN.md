@@ -144,9 +144,11 @@ Backend `wt` chưa thử vì máy không có Windows Terminal.
 
 ### Giai đoạn 2: quy ước phối hợp
 
-Đã có mã trong `pwf/messages.py`. Đã chạy thử trên Linux với hai phiên Haiku:
-builder giao việc, worker commit và báo kết quả, không tin nào bị chặn. Chưa
-chạy thử đoạn architect ký duyệt với phiên thật.
+Đã có mã trong `pwf/messages.py`. Ngày 2026-11-30 đã chạy cả luồng trên Linux
+với ba phiên Haiku headless: architect giao việc, builder giao lại cho worker,
+worker commit và báo kết quả, builder gộp và báo architect, architect xem diff
+và ký duyệt. Năm tin, không tin nào bị chặn, hết khoảng 25 giây. Architect
+trong lần thử để `inbound: accept`; với `hold` mặc định thì cần người thả tin.
 
 - Mẫu tin: dòng đầu `[pwf:<loại>] <mã-task>`, sau đó là các trường bắt buộc.
   Hook `pwf guard` chặn tin sai mẫu hoặc sai chiều và trả mẫu đúng cho phiên
@@ -204,7 +206,8 @@ Cách router xử lý một tin đã đúng mẫu:
   không phải đổi người nhận.
 - Mọi quyết định ghi vào `.workflow/log/router.jsonl`.
 - `pwf route --from <phiên> --to <phiên> "<tin>"` cho xem quyết định mà không
-  gửi. Công cụ `route` dạng MCP chưa làm.
+  gửi. Khi bật router, mỗi phiên còn có công cụ `route` (MCP server `pwf`, chạy
+  bằng `pwf mcp`) làm đúng việc đó; đã thử với một phiên thật trên Linux.
 
 - Mở rộng hook `pwf guard`: gọi Jev với nội dung tin, rồi cho gửi, đổi người
   nhận hoặc chặn. Công cụ `route` trả cùng kết quả cho phiên muốn hỏi trước.

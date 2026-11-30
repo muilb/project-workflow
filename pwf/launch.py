@@ -1,6 +1,7 @@
 """Bật, tắt và xem trạng thái các phiên Claude Code của một dự án."""
 from __future__ import annotations
 
+import functools
 import json
 import os
 import shlex
@@ -82,13 +83,24 @@ def role_prompt(team: Team, s: Session) -> str:
     text += "\n\n" + messages.prompt_section(
         s.role, [team.session(n).role for n in s.can_send_to]
     )
-    if s.role != "worker" and graph_mcp_config(team):
+    if s.role != "worker" and graph_server(team):
         text += "\n\n" + GRAPH_NOTE
+    if team.router != "none":
+        text += "\n\n" + ROUTE_NOTE
     for extra in (f"{s.role}.md", f"{s.name}.md"):
         p = team.root / WORKFLOW_DIR / "roles" / extra
         if p.is_file():
             text += "\n\n" + p.read_text(encoding="utf-8")
     return text
+
+
+ROUTE_NOTE = """\
+## Công cụ route
+
+Phiên này có công cụ `route` (MCP server `pwf`). Đưa cho nó tên phiên định gửi
+và toàn văn tin; nó cho biết tin có đúng mẫu không và router sẽ cho qua, đổi
+người nhận hay chặn, mà không gửi tin. Dùng khi chưa chắc nên giao việc cho
+phiên nào."""
 
 
 GRAPH_NOTE = """\
@@ -126,21 +138,34 @@ def session_settings(team: Team, s: Session) -> dict:
     }
 
 
-def graph_mcp_config(team: Team) -> Optional[dict]:
+@functools.lru_cache(maxsize=None)
+def _graphify_mcp_works(exe: str) -> bool:
+    # Cài `graphifyy` thiếu phần phụ `[mcp]` thì lệnh vẫn có trên PATH nhưng thoát
+    # ngay với ImportError; phiên chỉ báo server `failed` và không ai biết.
+    try:
+        return subprocess.run([exe, "--help"], capture_output=True, timeout=60).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def graph_server(team: Team) -> Optional[dict]:
     """Mọi phiên đọc chung đồ thị ở thư mục gốc, kể cả phiên chạy trong worktree."""
     graph = team.root / GRAPH_DIR / "graph.json"
     exe = shutil.which("graphify-mcp")
-    if not graph.is_file() or not exe:
+    if not graph.is_file() or not exe or not _graphify_mcp_works(exe):
         return None
-    return {
-        "mcpServers": {
-            "graphify": {
-                "command": exe,
-                "args": [str(graph)],
-                "env": {"GRAPHIFY_QUERY_LOG_DISABLE": "1"},
-            }
-        }
-    }
+    return {"command": exe, "args": [str(graph)], "env": {"GRAPHIFY_QUERY_LOG_DISABLE": "1"}}
+
+
+def mcp_config(team: Team, s: Session) -> Optional[dict]:
+    servers = {}
+    graph = graph_server(team)
+    if graph:
+        servers["graphify"] = graph
+    if team.router != "none":
+        servers["pwf"] = {"command": sys.executable,
+                          "args": ["-m", "pwf", "mcp", "--root", str(team.root), "--session", s.name]}
+    return {"mcpServers": servers} if servers else None
 
 
 def prepare(team: Team, s: Session) -> List[str]:
@@ -159,9 +184,9 @@ def prepare(team: Team, s: Session) -> List[str]:
         "--settings", str(settings),
         "--append-system-prompt-file", str(prompt),
     ]
-    mcp = graph_mcp_config(team)
+    mcp = mcp_config(team, s)
     if mcp:
-        path = run / "graphify.mcp.json"
+        path = run / f"{s.name}.mcp.json"
         path.write_text(json.dumps(mcp, indent=2), encoding="utf-8")
         argv += ["--mcp-config", str(path)]
     return argv

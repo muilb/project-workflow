@@ -52,7 +52,7 @@ thái của cả cụm. `pwf router-stats` tổng hợp log quyết định củ
 
 Mọi giai đoạn trong kế hoạch đã có mã. Đã chạy trên Linux và Windows 10, và router đã
 gọi Jev thật ở chế độ chỉ quan sát. Còn thiếu: làm một task thật với cụm phiên
-tương tác, chỉnh ngưỡng router theo log thật, và công cụ `route` dạng MCP.
+tương tác, và chỉnh ngưỡng router theo log thật.
 Xem [docs/phase0-results.md](docs/phase0-results.md).
 
 ## Đọc theo thứ tự
