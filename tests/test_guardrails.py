@@ -12,9 +12,9 @@ OK_VERSION = (2, 1, 332)
 
 def edit(repo, fn):
     path = repo / ".workflow" / "team.yaml"
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     fn(data)
-    path.write_text(yaml.safe_dump(data, allow_unicode=True))
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
 
 
 def ping_pong(repo, n):
@@ -47,7 +47,7 @@ def test_signoff_still_passes_at_the_limit(repo):
 @pytest.mark.parametrize("limits", [{"messages_per_task": 1}, {"messages_per_task": "many"},
                                     {"hops": 3}, {"messages_per_task": True}])
 def test_limits_validation(repo, limits):
-    data = yaml.safe_load((repo / ".workflow" / "team.yaml").read_text())
+    data = yaml.safe_load((repo / ".workflow" / "team.yaml").read_text(encoding="utf-8"))
     data["limits"] = limits
     with pytest.raises(team_mod.TeamError, match="limits"):
         team_mod.parse(data, repo)
@@ -76,7 +76,7 @@ def test_check_flags_weak_guardrails(repo):
         d["sessions"][0]["inbound"] = "accept"
         d["sessions"][2].update(inbound="hold", scope=[], permission_mode="auto")
     edit(repo, weaken)
-    (repo / ".gitignore").write_text("")
+    (repo / ".gitignore").write_text("", encoding="utf-8")
     text = "\n".join(t for _, t in findings(repo))
     for needle in ("architect nên để inbound là hold", "sẽ không tự nhận việc", "chưa có scope",
                    "permission_mode auto", ".gitignore thiếu", "TYPESAFE_API_KEY"):
@@ -88,7 +88,7 @@ def test_check_flags_weak_guardrails(repo):
 
 def test_check_errors_on_secrets_and_old_claude(repo):
     (repo / ".workflow" / "thresholds.yaml").write_text(
-        "model: jev-1.14.0\n# api_key: trong chú thích thì bỏ qua\napi_key: abc123\n")
+        "model: jev-1.14.0\n# api_key: trong chú thích thì bỏ qua\napi_key: abc123\n", encoding="utf-8")
     found = findings(repo, version=(2, 1, 100))
     errors = [t for level, t in found if level == checks.ERROR]
     assert len(errors) == 2

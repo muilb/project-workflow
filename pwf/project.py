@@ -44,7 +44,8 @@ class Survey:
 def _git(root: Path, *args: str) -> Optional[str]:
     try:
         out = subprocess.run(
-            ["git", "-C", str(root), *args], capture_output=True, text=True, check=True
+            ["git", "-C", str(root), *args], capture_output=True, check=True,
+            encoding="utf-8", errors="replace",
         )
     except (OSError, subprocess.CalledProcessError):
         return None
@@ -202,7 +203,7 @@ def build_graph(root: Path) -> Optional[str]:
     env = dict(os.environ, GRAPHIFY_BACKEND="none", GRAPHIFY_QUERY_LOG_DISABLE="1")
     try:
         subprocess.run([exe, "update", "."], cwd=root, env=env, check=True,
-                       capture_output=True, text=True)
+                       capture_output=True, encoding="utf-8", errors="replace")
     except subprocess.CalledProcessError as e:
         return f"graphify lỗi: {(e.stderr or e.stdout or '').strip()[-300:]}"
     return None

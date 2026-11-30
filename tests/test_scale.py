@@ -78,9 +78,9 @@ def test_status_board_shows_sessions_tasks_and_router(team2):
 
 def test_status_marks_tasks_at_the_limit(repo):
     path = repo / ".workflow" / "team.yaml"
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     data["limits"] = {"messages_per_task": 2}
-    path.write_text(yaml.safe_dump(data, allow_unicode=True))
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
     run_guard(repo, "shop-builder", {"to": "shop-backend", "message": ASSIGN})
     run_guard(repo, "shop-backend", {"to": "shop-builder", "message": RESULT})
     out = []

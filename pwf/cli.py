@@ -71,9 +71,17 @@ def route(team, sender: str, to: str, text: str) -> int:
 
 def main(argv: Optional[List[str]] = None) -> int:
     for stream in (sys.stdout, sys.stderr):
-        # Console Windows mặc định không in được tiếng Việt.
-        if hasattr(stream, "reconfigure"):
+        if not hasattr(stream, "reconfigure"):
+            continue
+        if stream.isatty():
             stream.reconfigure(errors="replace")
+        else:
+            # Qua pipe hay file, Windows dùng bảng mã của máy (cp1252, cp932...)
+            # và làm mất dấu tiếng Việt. Bên đọc thường là một phiên Claude chạy
+            # `pwf tasks` hay `pwf status`, nó đọc UTF-8.
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stdin, "reconfigure") and not sys.stdin.isatty():
+        sys.stdin.reconfigure(encoding="utf-8")  # `pwf route ... -` đọc tin từ pipe
     args = build_parser().parse_args(argv)
     try:
         if args.cmd == "init":
@@ -92,7 +100,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"{args.task}: đã mở lại")
             return 0
         if args.cmd == "check":
-            return 1 if checks.report(checks.run(team)) else 0
+            findings = checks.run(team)
+            if not findings:
+                print("Không thấy vấn đề nào.")
+            return 1 if checks.report(findings) else 0
         if args.cmd == "router-stats":
             return launch.router_stats(team)
         if args.cmd == "tasks":

@@ -26,7 +26,8 @@ def claude_version() -> Optional[Tuple[int, ...]]:
     if not exe:
         return None
     try:
-        out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=20).stdout
+        out = subprocess.run([exe, "--version"], capture_output=True, timeout=20,
+                             encoding="utf-8", errors="replace").stdout
     except (OSError, subprocess.SubprocessError):
         return None
     m = re.search(r"(\d+)\.(\d+)\.(\d+)", out)
@@ -69,7 +70,9 @@ def run(team: Team, version: Optional[Tuple[int, ...]] = None, env=None) -> List
         out.append((WARN, f"Các phiên {', '.join(shared)} cùng chạy ở thư mục gốc và có thể ghi đè file của nhau."))
 
     ignore = team.root / ".gitignore"
-    have = {l.strip() for l in ignore.read_text(encoding="utf-8").splitlines()} if ignore.is_file() else set()
+    # .gitignore của dự án có thể không phải UTF-8 (chú thích Shift-JIS, cp1252).
+    have = ({l.strip() for l in ignore.read_text(encoding="utf-8", errors="replace").splitlines()}
+            if ignore.is_file() else set())
     missing = [l for l in GITIGNORE_LINES if l not in have]
     if missing:
         out.append((WARN, f".gitignore thiếu: {', '.join(missing)} (chạy lại `pwf init`)."))

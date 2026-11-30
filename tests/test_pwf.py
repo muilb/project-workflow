@@ -15,7 +15,7 @@ def make_repo(tmp_path: Path, files) -> Path:
     for f in files:
         p = root / f
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text("x\n")
+        p.write_text("x\n", encoding="utf-8")
     run = lambda *a: subprocess.run(["git", "-C", str(root), *a], check=True,
                                     capture_output=True)
     run("init", "-q", "-b", "main")
@@ -38,16 +38,16 @@ def test_init_generates_valid_team(repo):
     assert [s.name for s in team.sessions] == ["shop-architect", "shop-builder", "shop-backend"]
     worker = team.session("shop-backend")
     assert worker.scope == ["backend/"] and worker.can_send_to == ["shop-builder"]
-    ignore = (repo / ".gitignore").read_text()
+    ignore = (repo / ".gitignore").read_text(encoding="utf-8")
     assert ".workflow/run/" in ignore and "graphify-out/" in ignore
 
 
 def test_init_rerun_keeps_user_edits(repo):
     path = repo / ".workflow" / "team.yaml"
-    path.write_text(path.read_text() + "\n# của tôi\n")
+    path.write_text(path.read_text(encoding="utf-8") + "\n# của tôi\n", encoding="utf-8")
     project.init(repo, None, graph=False, say=lambda *_: None)
-    assert path.read_text().endswith("# của tôi\n")
-    assert (repo / ".gitignore").read_text().count(".workflow/run/") == 1
+    assert path.read_text(encoding="utf-8").endswith("# của tôi\n")
+    assert (repo / ".gitignore").read_text(encoding="utf-8").count(".workflow/run/") == 1
 
 
 def test_propose_areas_descends_into_dominant_dir():
@@ -63,7 +63,7 @@ def test_propose_areas_descends_into_dominant_dir():
     ({"surprise": 1}, "khóa lạ"),
 ])
 def test_team_validation_rejects(repo, change, message):
-    data = yaml.safe_load((repo / ".workflow" / "team.yaml").read_text())
+    data = yaml.safe_load((repo / ".workflow" / "team.yaml").read_text(encoding="utf-8"))
     data["sessions"][1].update(change)
     with pytest.raises(team_mod.TeamError, match=message):
         team_mod.parse(data, repo)
@@ -94,17 +94,17 @@ def test_guard_fails_closed(repo, tmp_path):
 
 def test_prepare_writes_settings_and_prompt(repo):
     team = team_mod.load(repo)
-    (repo / ".workflow" / "roles" / "shop-backend.md").write_text("Dùng pytest.")
+    (repo / ".workflow" / "roles" / "shop-backend.md").write_text("Dùng pytest.", encoding="utf-8")
     argv = launch.prepare(team, team.session("shop-backend"))
     opt = lambda flag: argv[argv.index(flag) + 1]
     assert opt("--name") == "shop-backend" and opt("--model") == "haiku"
     assert opt("--permission-mode") == "acceptEdits"
-    settings = json.loads(Path(opt("--settings")).read_text())
+    settings = json.loads(Path(opt("--settings")).read_text(encoding="utf-8"))
     assert settings["crossSessionInbound"] == "accept"
     hook = settings["hooks"]["PreToolUse"][0]
     assert hook["matcher"] == "SendMessage"
     assert "--session shop-backend" in hook["hooks"][0]["command"]
-    prompt = Path(opt("--append-system-prompt-file")).read_text()
+    prompt = Path(opt("--append-system-prompt-file")).read_text(encoding="utf-8")
     assert "backend/" in prompt and "shop-builder" in prompt and "Dùng pytest." in prompt
     assert "{{" not in prompt
     assert "--mcp-config" not in argv  # chưa có đồ thị

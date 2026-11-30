@@ -15,13 +15,13 @@ from test_pwf import ASSIGN, RESULT, repo, run_guard  # noqa: F401
 def team2(repo):
     """Đội có hai worker (backend, web) và bật router."""
     path = repo / ".workflow" / "team.yaml"
-    data = yaml.safe_load(path.read_text())
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     data["router"] = "jev"
     data["sessions"][1]["can_send_to"].append("shop-web")
     data["sessions"].append({"name": "shop-web", "role": "worker", "model": "haiku",
                              "worktree": "../shop.worktrees/web", "scope": ["web/"],
                              "description": "Giao diện web", "can_send_to": ["shop-builder"]})
-    path.write_text(yaml.safe_dump(data, allow_unicode=True))
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
     return repo
 
 
@@ -59,7 +59,7 @@ def send(repo, r, sender="shop-builder", to="shop-backend", text=ASSIGN):
 
 def decisions(repo):
     path = repo / ".workflow" / "log" / "router.jsonl"
-    return [json.loads(l) for l in path.read_text().splitlines()]
+    return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines()]
 
 
 def test_request_carries_candidates_and_all_questions(team2):
@@ -135,7 +135,7 @@ def test_errors_escalate_assignments_but_let_other_messages_through(team2, kw):
 
 def test_project_overrides_thresholds_and_error_policy(team2):
     (team2 / ".workflow" / "thresholds.yaml").write_text(
-        "model: jev-1.13.0\non_error: allow\nthresholds:\n  worker_max_size: 2.2\n")
+        "model: jev-1.13.0\non_error: allow\nthresholds:\n  worker_max_size: 2.2\n", encoding="utf-8")
     cfg = router.load_config(team2)
     assert cfg["model"] == "jev-1.13.0" and cfg["thresholds"]["leaks_block"] == 0.7
     r, fake = make(team2, ans=answers(size=2.0))
@@ -188,7 +188,7 @@ def test_http_path_auth_retry_and_cli(team2, server, monkeypatch, capsys):
     monkeypatch.setenv(router.KEY_ENV, "test-key")
     monkeypatch.setattr(router.time, "sleep", lambda s: None)
     monkeypatch.chdir(team2)
-    (team2 / ".workflow" / "thresholds.yaml").write_text(f"mode: enforce\nendpoint: {server['url']}\n")
+    (team2 / ".workflow" / "thresholds.yaml").write_text(f"mode: enforce\nendpoint: {server['url']}\n", encoding="utf-8")
     server["codes"] = [429]
     code = cli.main(["route", "--from", "shop-builder", "--to", "shop-backend", ASSIGN])
     shown = json.loads(capsys.readouterr().out)
@@ -229,7 +229,7 @@ def test_real_response_shape_is_understood(team2):
 
 
 def test_observe_mode_logs_but_changes_nothing(team2):
-    (team2 / ".workflow" / "thresholds.yaml").write_text("")
+    (team2 / ".workflow" / "thresholds.yaml").write_text("", encoding="utf-8")
     assert router.load_config(team2)["mode"] == "observe"
     for kw in (dict(leaks=0.95), dict(choice="shop-web", p=0.95), dict(size=2.9)):
         r = router.JevRouter(router.load_config(team2), post=FakeJev(ans=answers(**kw)))

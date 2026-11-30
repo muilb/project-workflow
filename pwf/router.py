@@ -1,8 +1,8 @@
 """Router: quyết định một tin giao việc nên đi đâu, và có được gửi không.
 
 `Router` là giao diện chung; `JevRouter` gọi Jev của TypeSafe. Lời gọi Jev thật
-chưa được chạy thử (chưa có khóa); dạng request và response theo
-docs/reference/jev-api.md.
+đã chạy thử ngày 2026-11-30 ở chế độ observe (docs/phase0-results.md); dạng
+request và response theo docs/reference/jev-api.md.
 """
 from __future__ import annotations
 

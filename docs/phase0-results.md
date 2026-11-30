@@ -81,7 +81,9 @@ worktree và nhánh. Những chỗ hỏng:
 | `.gitignore` được đọc và ghi ở chế độ văn bản | Trên Windows, file dùng LF sẽ bị đổi cả file sang CRLF | Đã sửa: giữ nguyên kiểu xuống dòng |
 | `pip install graphifyy` thiếu phần phụ `mcp` | `graphify-mcp` có trên PATH nhưng thoát ngay với `ImportError`; phiên báo server `failed` và vẫn chạy tiếp, không ai biết | Đã sửa lời nhắc thành `graphifyy[mcp]`. `pwf` chưa tự kiểm tra server có khởi động được không |
 
-Sau khi sửa: 15 test đạt trên Windows.
+Sau khi sửa: 15 test đạt trên Windows. Máy này đặt sẵn `PYTHONUTF8=1`; con số
+đó chưa nói gì về máy Windows không đặt biến này (xem mục "Giai đoạn 2 đến 5
+trên Windows").
 
 Chưa thử được: backend `wt`, vì máy không có Windows Terminal. `pwf down` và
 cột trạng thái của `pwf status` không biết phiên nào đang chạy ở backend
@@ -167,6 +169,109 @@ xong; toàn câu hỏi tra cứu, không có lượt sửa mã nào; mỗi câu 
 mỗi bên; chỉ đo Haiku. Chưa đo loại câu hỏi mà grep yếu, ví dụ đường đi qua
 nhiều tầng hoặc phạm vi ảnh hưởng của một thay đổi.
 
+## Giai đoạn 2 đến 5 trên Windows (2026-11-30)
+
+Chạy nhánh `claude/eloquent-albattani-oj2930` tại commit gộp `88a0e94`, trên
+cùng máy và cùng dự án thử như trên (Windows 10 gốc, Python 3.12.10, Claude
+Code 2.1.293).
+
+### Bộ test
+
+| Điều kiện | Kết quả |
+|---|---|
+| Máy như sẵn có (`PYTHONUTF8=1`, `PYTHONIOENCODING=utf-8`) | 67 qua, 0 hỏng |
+| Gỡ hai biến đó, tức như một máy Windows thông thường | 29 qua, 16 hỏng, 22 lỗi; tất cả là `UnicodeDecodeError: 'charmap' codec can't decode byte 0x81` |
+| Sau khi sửa, cả hai điều kiện | 71 qua, 0 hỏng |
+
+38 chỗ hỏng đều nằm trong test, không nằm trong `pwf`: test đọc và ghi
+`team.yaml`, `thresholds.yaml`, file vai trò mà không nêu bảng mã, nên Python
+dùng cp1252 của máy. Đã thêm `encoding="utf-8"` cho mọi chỗ đó.
+
+### Chỗ hỏng trong `pwf` khi máy không bật chế độ UTF-8
+
+| Chỗ hỏng | Hậu quả | Xử lý |
+|---|---|---|
+| Đầu ra của `pwf` qua pipe hoặc file dùng bảng mã của máy | `pwf status`, `pwf tasks` in `D? án`, `Ch?a có task`. Phiên Claude chạy các lệnh này qua công cụ Bash sẽ đọc phải chữ mất dấu. In thẳng ra console thì không sao | Đã sửa: khi stdout hoặc stderr không phải console, `pwf` ghi UTF-8 |
+| `pwf route ... -` đọc tin từ stdin bằng bảng mã của máy | Tin tiếng Việt gửi cho Jev bị vỡ dấu | Đã sửa: stdin không phải console thì đọc UTF-8 |
+| Kết quả của git được giải mã bằng bảng mã của máy | `pwf up` văng `UnicodeDecodeError ... byte 0x9d` trong luồng đọc khi `git worktree add` in ra tiêu đề commit tiếng Việt (ví dụ có chữ "ờ"). Worktree vẫn được tạo, lệnh vẫn thoát mã 0 | Đã sửa: mọi lời gọi git, tmux, graphify và `claude --version` giải mã UTF-8, ký tự lạ thì thay thế |
+| `pwf check` đọc `.gitignore` như UTF-8 chặt | `.gitignore` có chú thích Shift-JIS hoặc cp1252 làm `pwf check` và `pwf up` dừng vì ngoại lệ | Đã sửa: ký tự không đọc được thì thay thế |
+| `pwf check` không in gì khi không có vấn đề | Không phân biệt được "đã rà, sạch" với "chưa chạy" | Đã sửa: in `Không thấy vấn đề nào.` |
+
+Hook `pwf guard` không hỏng: nó tự bọc stdin và stderr bằng UTF-8, và cho kết
+quả giống nhau khi có và không có `PYTHONUTF8`.
+
+Bốn test mới trong `tests/test_encoding.py` chạy `pwf` trong tiến trình con với
+`-X utf8=0` và gỡ các biến bảng mã, nên máy nào chạy cũng gặp đúng điều kiện
+của một máy Windows thông thường. Bỏ bản sửa thì cả bốn test hỏng.
+
+### Các lệnh mới trong dự án thử
+
+`team.yaml` sinh từ giai đoạn 1 (không có khóa `router`, `limits`) dùng được
+nguyên trạng.
+
+| Lệnh | Kết quả |
+|---|---|
+| `pwf check` | Thoát mã 0, không cảnh báo nào |
+| `pwf up --backend print` | In ba dòng lệnh theo cú pháp PowerShell, sinh lại settings và prompt |
+| `pwf status` | In bảng phiên, task, router. Cột trạng thái là `?` cho cả ba phiên vì chỉ backend tmux biết phiên nào đang chạy |
+| `pwf tasks`, `pwf router-stats` | Chạy được, cả khi sổ trống lẫn khi có dữ liệu |
+
+### Hai phiên Haiku thật, kiểm tra mẫu tin
+
+Cùng cách thử như lần trước: phiên nhận `pos3-builder` giữ stdin mở, phiên gửi
+`pos3-infrastructures`, cả hai dùng settings do `pwf up` sinh ra.
+
+| Phép thử | Kết quả |
+|---|---|
+| Worker gửi builder một tin tự do | Bị chặn. Phiên gửi nhận lại lý do chặn bằng tiếng Việt đủ dấu, kèm hai mẫu `result` và `blocked`: `Dòng đầu phải có dạng [pwf:<loại>] <mã-task>, ví dụ [pwf:assign] T-12. Gửi lại theo đúng một trong các mẫu sau: ...` |
+| Worker gửi builder tin `[pwf:result] T-1` đủ ba trường | Đi qua (`success: true`). Phiên nhận thấy đúng từng dòng, đủ dấu. `pwf tasks` hiện `T-1  chờ xem  pos3-infrastructures → pos3-builder (result, 2026-11-30T15:28:05, 1/12 tin)` |
+| Tin đúng mẫu bị chặn vì "thiếu trường" hay "Dòng đầu" | Không xảy ra. Bảng mã stdin của hook đúng trên Windows |
+
+Ghi nhận về lời gọi `SendMessage` trên Claude Code 2.1.293: `tool_input` có các
+khóa `to`, `message`, `summary`, `type`, `recipient`, `recipient_kind` và
+`content`. Khóa `content` chỉ là bản xem trước, bị cắt và kết thúc bằng `…`.
+Hook đọc `message` trước nên đúng; nếu đổi thứ tự sang `content` thì hook sẽ
+kiểm tra một tin cụt.
+
+### Router với Jev thật, chỉ quan sát
+
+Đặt `router: jev` trong `team.yaml` của dự án thử, giữ `mode: observe`, khóa
+chỉ nằm trong biến môi trường. Bật thêm worker thứ hai (`pos3-domain`) để câu
+`recipient` được hỏi, và đặt `description` cho cả hai worker. Bốn tin giả lập
+qua `pwf route`, mỗi lời gọi mất khoảng 0,6 giây, model trả lời là
+`jev-1.14.0`, không lần nào có `error`:
+
+| Tin | `action` | `applied` | Câu trả lời của Jev |
+|---|---|---|---|
+| Việc hạ tầng nhỏ, gửi đúng worker hạ tầng | `allow` | `true` | `leaks` 0,04; `fits_any` 0,95; `task_size` 0,02 (confidence 0,98); `recipient` chọn worker hạ tầng, xác suất 1,0 |
+| Việc nghiệp vụ, gửi nhầm worker hạ tầng | `redirect` sang `pos3-domain` | `false` | `leaks` 0,03; `fits_any` 0,94; `task_size` 0,12 (0,91); `recipient` chọn worker nghiệp vụ, xác suất 1,0 |
+| Thiết kế lại cả luồng thanh toán | `block`, lý do "Task cần thiết kế hoặc phải chia nhỏ" | `false` | `leaks` 0,09; `fits_any` 0,90; `task_size` 2,99 (1,0); `recipient` 0,8 và 0,2, confidence 0,6 |
+| Tin `result` của worker | `allow`, "không rò rỉ" | `true` | Chỉ hỏi `leaks`: 0,04 |
+
+Dạng response khớp với mã: mỗi câu `score` có thêm `legend` và `probabilities`,
+mỗi câu `choice` có `confidence`; mã bỏ qua các khóa thừa này.
+
+Chạy thêm một lần qua chính hook (`pwf guard`, tin việc nghiệp vụ gửi nhầm):
+hook thoát mã 0, tin đi tới người nhận ban đầu, `router.jsonl` ghi
+`action: redirect, applied: false`, `pwf router-stats` in `Quyết định: 1 · lỗi:
+0`, `pwf status` in `Router: jev · redirect 1`.
+
+Khi không có khóa: `pwf check` cảnh báo, `pwf route` in `action: block,
+applied: false` với `error: RouterError: Chưa đặt biến môi trường
+TYPESAFE_API_KEY`.
+
+Ghi nhận, chưa sửa:
+
+- Worker không có `description` thì `scope` (đường dẫn thật trong dự án) được
+  gửi cho Jev. Lần thử này đặt `description` trung tính để tên thư mục của dự
+  án không rời máy. Nên coi `description` là bắt buộc khi bật router, hoặc để
+  `pwf check` cảnh báo.
+- Cảnh báo của `pwf check` nói "mọi tin giao việc cho worker sẽ bị chặn" khi
+  thiếu khóa, nhưng ở `mode: observe` thì không tin nào bị chặn.
+- `pwf status` in `redirect 1` mà không nói quyết định đó chưa được áp dụng.
+- Bốn tin thử là tin soạn sẵn, rõ ràng. Chưa có tin nào rơi vào vùng giữa, nên
+  các ngưỡng trong `router.yaml` chưa được kiểm tra bằng số liệu thật.
+
 ## Còn lại
 
 1. Thử backend `wt` trên máy có Windows Terminal.
@@ -176,3 +281,7 @@ nhiều tầng hoặc phạm vi ảnh hưởng của một thay đổi.
    `--mcp-config`, và biết phiên nào đang chạy ở backend `console`.
 4. Nếu muốn đo lại graphify: dùng task thật, thêm câu hỏi nhiều tầng, và đo cả
    Sonnet.
+5. Chạy router ở `mode: observe` trên một cụm phiên làm task thật, rồi xem
+   `pwf router-stats` trước khi chỉnh ngưỡng hay bật `enforce`.
+6. Quyết định cách xử lý ba điểm đầu trong danh sách "ghi nhận, chưa sửa" của
+   router ở trên.

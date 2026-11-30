@@ -170,7 +170,10 @@ def prepare(team: Team, s: Session) -> List[str]:
 # ---------- worktree ----------
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    # git in UTF-8 (tiêu đề commit, đường dẫn). Để Python tự chọn bảng mã thì
+    # trên Windows nó giải mã bằng cp1252 và văng UnicodeDecodeError.
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True,
+                          encoding="utf-8", errors="replace")
 
 
 def ensure_worktree(team: Team, s: Session) -> Optional[str]:
@@ -193,7 +196,7 @@ def ensure_worktree(team: Team, s: Session) -> Optional[str]:
 def tmux_windows(team: Team) -> List[str]:
     r = subprocess.run(
         ["tmux", "list-windows", "-t", tmux_session(team), "-F", "#{window_name}"],
-        capture_output=True, text=True,
+        capture_output=True, encoding="utf-8", errors="replace",
     )
     return r.stdout.split() if r.returncode == 0 else []
 
