@@ -274,6 +274,24 @@ Ghi nhận từ lần thử này:
 - Bốn tin thử là tin soạn sẵn, rõ ràng. Chưa có tin nào rơi vào vùng giữa, nên
   các ngưỡng trong `router.yaml` chưa được kiểm tra bằng số liệu thật.
 
+### Công cụ MCP `route` trên Windows
+
+Tại commit `7c90bbb`: 80 test qua, cả khi có và không có `PYTHONUTF8`.
+
+Với `router: jev`, `pwf up --backend print` ghi `.workflow/run/<phiên>.mcp.json`
+gồm hai server (`graphify` và `pwf`). Một phiên Haiku headless chạy với file
+đó và `--strict-mcp-config`:
+
+| Câu hỏi | Kết quả |
+|---|---|
+| Server `pwf` có khởi động không | Có. Phiên báo `pwf: connected`, thấy công cụ `mcp__pwf__route` |
+| Gọi `route` với một tin `assign` gửi nhầm worker | Trả `Xem trước: chưa gửi tin nào.` kèm JSON `action: redirect, applied: false`, đủ câu trả lời của Jev (`jev-1.14.0`) |
+| Gọi `route` với tin sai mẫu | Trả `action: block, applied: true`, lý do và mẫu tin bằng tiếng Việt đủ dấu |
+| Tiếng Việt qua stdio của MCP | Đúng cả hai chiều: tin gửi vào và kết quả trả ra |
+
+Đường dẫn trong file `.mcp.json` dùng dấu `\` (Claude Code khởi động MCP server
+trực tiếp, không qua Git Bash) và chạy được.
+
 ## Còn lại
 
 1. Thử backend `wt` trên máy có Windows Terminal.
