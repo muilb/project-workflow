@@ -298,8 +298,13 @@ Người dùng ngồi ở máy, chạy `pwf up` (backend `console`) trong dự �
 cửa sổ, architect dùng Opus, builder dùng Sonnet, hai worker dùng Haiku.
 `router: jev` ở `mode: observe`, architect để `inbound: hold`. Số liệu dưới
 đây lấy từ sổ tin, log router, git và nhật ký của từng phiên; phần nhìn thấy
-trên màn hình (hộp thoại tin cậy, số lần phiên hỏi xin quyền) chưa có, vì
-phiên ghi kết quả này không nhìn được các cửa sổ.
+trên màn hình là do người dùng kể lại:
+
+| Câu hỏi | Người dùng thấy |
+|---|---|
+| Hộp thoại tin cậy thư mục | Không thấy hiện ở cửa sổ nào |
+| Phiên có hỏi xin quyền trước khi chạy lệnh không | Có (architect chạy ở `permission_mode: default`). Chưa đếm số lần |
+| Khi tin bị giữ, có nút hay phím nào để mở hoặc duyệt tin không | Không thấy nút nào, chỉ có dòng thông báo |
 
 Có hai task. Task đầu do người dùng tự nêu và dừng giữa chừng; task sau đi hết
 vòng.
@@ -394,7 +399,10 @@ Hệ quả:
   `pwf tasks` vì thế báo "chờ xem" trong khi architect chưa thấy gì.
 - Thao tác thả một tin bị giữ chưa được xác định. Thông báo chỉ nêu hai gợi ý:
   "expand to review before approving", và đổi `crossSessionInbound` sang
-  `accept`. Prompt vai trò của architect và README chưa nói gì về việc này.
+  `accept`. Người dùng không thấy nút hay phím nào trong cửa sổ console để làm
+  việc đầu. Prompt vai trò của architect và README chưa nói gì về việc này.
+  Với `inbound: hold`, ở backend `console` trên Claude Code 2.1.293, tin gửi
+  cho architect coi như không tới được.
 
 ### Ghi nhận khác về thiết kế
 
