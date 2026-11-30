@@ -292,13 +292,160 @@ gồm hai server (`graphify` và `pwf`). Một phiên Haiku headless chạy vớ
 Đường dẫn trong file `.mcp.json` dùng dấu `\` (Claude Code khởi động MCP server
 trực tiếp, không qua Git Bash) và chạy được.
 
+## Task thật với cụm phiên tương tác (2026-11-30)
+
+Người dùng ngồi ở máy, chạy `pwf up` (backend `console`) trong dự án thử: bốn
+cửa sổ, architect dùng Opus, builder dùng Sonnet, hai worker dùng Haiku.
+`router: jev` ở `mode: observe`, architect để `inbound: hold`. Số liệu dưới
+đây lấy từ sổ tin, log router, git và nhật ký của từng phiên; phần nhìn thấy
+trên màn hình (hộp thoại tin cậy, số lần phiên hỏi xin quyền) chưa có, vì
+phiên ghi kết quả này không nhìn được các cửa sổ.
+
+Có hai task. Task đầu do người dùng tự nêu và dừng giữa chừng; task sau đi hết
+vòng.
+
+### Task 1: sửa lỗi lint cả dự án (dừng giữa chừng)
+
+| Giờ | Sự kiện |
+|---|---|
+| 17:47:06 | `pwf up` mở bốn phiên |
+| 17:48:17 | Người dùng gõ task vào architect |
+| 17:48 đến 17:51 | Architect chạy công cụ định dạng ở chế độ chỉ kiểm tra (2 phút 14 giây), thấy lỗi ở 4.235 file, rồi hỏi lại người dùng về phạm vi |
+| 17:52:00 | Architect gửi `assign T-LINT-1` cho builder, sau khi xem trước bằng `route` |
+| 17:52 đến 18:02 | Builder tự làm, không giao cho worker nào. Công cụ định dạng ghi lại 4.050 file |
+| 18:02:14 | Người dùng ngắt builder đúng lúc nó chạy `git add` và `git commit`, rồi đóng cửa sổ |
+
+Ghi nhận:
+
+- `pwf status` báo builder có 4.050 file chưa commit. `git diff` chỉ thấy 178
+  file đổi, và bỏ qua khoảng trắng thì còn 27 file. Phần còn lại là file bị
+  ghi lại với kiểu xuống dòng khác. Con số của `pwf status` đúng theo
+  `git status` nhưng dễ gây hiểu nhầm về độ lớn của thay đổi.
+- Ngắt phiên giữa lúc git đang chạy để lại `index.lock` trong worktree. Sau đó
+  mọi lệnh git ghi vào worktree ấy đều báo lỗi, cho tới khi gỡ file khóa bằng
+  tay. `pwf` không phát hiện và không báo điều này.
+- Task liên module nên builder tự làm là đúng luật. Vì vậy task này không thử
+  được chặng builder giao cho worker.
+- Không có cách hủy một task. Khi người dùng bảo bỏ `T-LINT-1`, architect ghi
+  lệnh hủy vào trường `Ngữ cảnh` của tin giao task mới, và tự nhận xét: mẫu
+  tin không có loại "hủy". `T-LINT-1` vì thế nằm mãi ở trạng thái "đang làm"
+  trong `pwf status` và `pwf tasks`.
+- `pwf up <tên-phiên>` mở lại được riêng một phiên. Phiên mới không nhớ gì của
+  phiên cũ, và tin giao việc cũ không được gửi lại.
+
+### Task 2: sửa một lỗi trong một file unit test (đi hết vòng)
+
+Task: một bộ unit test báo lỗi ở bước dọn dẹp vì ghi file vào một thư mục
+chưa tồn tại. Chỉ sửa một file test, nằm trong `scope` của worker `pos3-domain`.
+
+| Giờ | Sự kiện |
+|---|---|
+| 18:03:53 | Mở lại phiên builder |
+| 18:04:57 | Người dùng gõ task vào architect |
+| 18:05:19 | Architect gửi `assign T-TEST-1` cho builder (đọc file trước, xem trước bằng `route`) |
+| 18:06:04 | Builder gửi `assign` cho `pos3-domain` (xem trước bằng `route`) |
+| 18:06 đến 18:08 | Worker chạy test trước khi sửa, sửa, chạy lại test, commit |
+| 18:08:34 | Worker gửi `result` cho builder (xem trước bằng `route`) |
+| 18:08:46 | Builder xem diff, gộp fast-forward commit của worker vào nhánh của mình |
+| 18:09:43 | Builder gửi `result` cho architect. Tin **bị giữ** |
+| 18:12:14 | Người dùng gõ `accept` vào ô nhập của architect |
+| 18:12 đến 18:15 | Architect xem diff, tạo một worktree tạm, chạy test trên cả nhánh mới và `master` |
+| 18:15:38 | Architect gửi `signoff` với quyết định `duyệt` |
+
+Từ lúc gõ task tới lúc ký duyệt: 10 phút 41 giây, trong đó 2 phút 31 giây là
+tin nằm chờ ở architect. Sáu tin trong sổ, đúng mẫu ngay lần gửi đầu.
+
+| Câu hỏi | Kết quả |
+|---|---|
+| Tin bị hook `pwf guard` chặn | 0 |
+| Các phiên có tự dùng đúng mẫu tin không | Có, cả 6 tin. 4 trong 6 lần gửi được xem trước bằng công cụ `route` mà không ai nhắc |
+| Worker có giữ trong `scope` không | Có: một file, 3 dòng thêm, 9 dòng xóa. Worker `pos3-infrastructures` không nhận tin nào và không chạy lượt nào |
+| Architect có xem diff trước khi ký duyệt không | Có. Nó chạy `git diff master...<nhánh>`, rồi tự chạy test trên cả hai nhánh để tách lỗi có sẵn khỏi lỗi do thay đổi |
+| Kết quả có đúng không | Có. Chạy lại độc lập sau đó: lỗi ở bước dọn dẹp đã hết, hai ca hỏng có sẵn từ trước vẫn còn, đúng như cả ba phiên đã báo |
+| Router | 6 quyết định, 0 lỗi, tất cả `allow`, model `jev-1.14.0` |
+
+### Tin bị giữ ở architect
+
+Đây là chỗ luồng không chạy như thiết kế. Khi tin `result` của builder tới,
+cửa sổ architect hiện một dòng thông báo:
+
+```
+Held peer message — from <địa chỉ> (peer claims name: pos3-builder); preview:
+«pwf:result T-TEST-1» …[4 lines, 1031 chars total — expand to review before
+approving] — not delivered to Claude (1 held). Your "crossSessionInbound"
+setting is "hold"; set it to "accept" to deliver held messages.
+```
+
+Phiên builder nhận lại một thông báo rằng tin bị giữ, chưa tới nơi, và không
+được gửi lại; nó báo đúng như vậy cho người dùng.
+
+Người dùng gõ `accept` vào ô nhập của architect. Chữ đó đi vào như một câu
+lệnh thường, **không thả tin**: nhật ký của architect không có lần nào nhận
+tin `result` qua cross-session. Architect hiểu `accept` là bảo nó nghiệm thu,
+tự tìm nhánh mới trong git, xem diff, chạy test rồi ký duyệt. Trong tin ký
+duyệt nó ghi rõ là builder chưa gửi `result`.
+
+Hệ quả:
+
+- Task vẫn xong đúng, nhưng nhờ architect tự tìm ra nhánh, không nhờ tin của
+  builder. Nội dung tin `result` (đã làm gì, test nào đã chạy) không bao giờ
+  tới architect.
+- Sổ tin ghi tin `result` lúc hook cho qua, không phải lúc tin tới nơi.
+  `pwf tasks` vì thế báo "chờ xem" trong khi architect chưa thấy gì.
+- Thao tác thả một tin bị giữ chưa được xác định. Thông báo chỉ nêu hai gợi ý:
+  "expand to review before approving", và đổi `crossSessionInbound` sang
+  `accept`. Prompt vai trò của architect và README chưa nói gì về việc này.
+
+### Ghi nhận khác về thiết kế
+
+Ghi nguyên trạng, chưa đổi gì trong `pwf`:
+
+- **Nhánh.** Prompt của worker bảo commit vào nhánh của worktree
+  (`pwf/<tên-phiên>`). Thực tế architect viết trong tin giao việc "làm trên
+  nhánh riêng tách từ master", builder viết "commit trên nhánh mới
+  `pwf/T-TEST-1`", và worker làm theo tin. Ở task 1 builder cũng tự tạo
+  `pwf/T-LINT-1`. Kết quả là mỗi task một nhánh, còn nhánh `pwf/<tên-phiên>`
+  của worker không được dùng. `pwf status` vẫn đọc đúng vì nó hỏi nhánh hiện
+  tại của worktree.
+- **Thao tác ngoài repo.** Bộ test ghi file vào một thư mục cố định ngoài
+  repo. Builder đã xóa các file và thư mục đó sau khi kiểm tra; architect đã
+  đổi tên thư mục đó để dựng lại điều kiện lỗi, và tạo rồi gỡ một worktree
+  tạm. Các việc này hợp lý cho task, nhưng `scope` và hook của `pwf` chỉ quản
+  tin nhắn, không quản việc phiên đụng tới gì trên máy.
+- **Chỉ số `leaks` với tin thật.** Cả ba tin `assign` thật đều được chấm
+  `leaks` 0,41, trong khi các tin giả lập trước đó chỉ 0,03 đến 0,09 và các
+  tin `result`, `signoff` thật là 0,06 đến 0,11. Tin giao việc thật có đường
+  dẫn, tên lớp và một đoạn `Ngữ cảnh` dài. Ngưỡng chặn là 0,7 nên chưa tin
+  nào bị ảnh hưởng, nhưng khoảng cách tới ngưỡng nhỏ hơn nhiều so với lúc thử
+  bằng tin soạn sẵn.
+- **Câu `recipient` chỉ được hỏi một lần** (builder giao cho worker): xác suất
+  0,99 cho worker mà builder đã chọn, `fits_any` 0,92, `task_size` 0,01.
+  `pwf router-stats` xếp lượt này vào "hợp".
+- **Worker đoán sai đường dẫn ở lệnh đầu tiên** (một đường dẫn không có thật),
+  rồi tự sửa bằng thư mục làm việc hiện tại. Mất khoảng 20 giây.
+- **Một lệnh của builder bị chặn bởi hook riêng của máy này** (không phải của
+  `pwf`); nó tự chuyển sang cách khác.
+
+Lượng dùng theo nhật ký phiên, cho cả hai task:
+
+| Phiên | Model | Token ra | Đọc cache | Ghi cache |
+|---|---|---|---|---|
+| architect | Opus | 24.246 | 2.870.904 | 88.013 |
+| builder, phiên đầu (task 1) | Sonnet | 18.903 | 2.446.129 | 53.411 |
+| builder, phiên sau (task 2) | Sonnet | 17.504 | 1.226.616 | 97.070 |
+| `pos3-domain` | Haiku | 15.659 | 1.476.277 | 89.122 |
+| `pos3-infrastructures` | Haiku | 0 | 0 | 0 |
+
 ## Còn lại
 
 1. Thử backend `wt` trên máy có Windows Terminal.
-2. Mở cụm phiên tương tác bằng `pwf up` và làm một task thật từ đầu đến cuối,
-   có người nhìn các cửa sổ.
-3. `pwf` nên kiểm tra `graphify-mcp` khởi động được trước khi thêm
-   `--mcp-config`, và biết phiên nào đang chạy ở backend `console`.
+2. Xác định thao tác thả một tin bị giữ ở phiên `inbound: hold`, ghi vào
+   README và prompt của architect; hoặc cân nhắc lại việc để architect giữ tin
+   mặc định.
+3. Quyết định về các điểm thiết kế ghi ở mục "Task thật với cụm phiên tương
+   tác": loại tin hoặc lệnh hủy task, quy ước nhánh, sổ tin ghi lúc gửi chứ
+   không phải lúc tới, và `index.lock` sót lại khi phiên bị ngắt.
+4. `pwf` nên biết phiên nào đang chạy ở backend `console`.
 4. Nếu muốn đo lại graphify: dùng task thật, thêm câu hỏi nhiều tầng, và đo cả
    Sonnet.
 5. Chạy router ở `mode: observe` trên một cụm phiên làm task thật, rồi xem
