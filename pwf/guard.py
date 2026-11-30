@@ -10,6 +10,7 @@ v2.1.332, xem docs/phase0-results.md).
 """
 from __future__ import annotations
 
+import io
 import json
 import sys
 from dataclasses import dataclass
@@ -72,9 +73,9 @@ def check(payload: dict, team: team_mod.Team, sender: str,
         candidates = router_mod.candidates_for(team, me) if routed else {}
         d = router.decide(text, target, candidates)
         router_mod.log_decision(team.root, sender, target, text, d, msg.task, msg.type)
-        if d.action == "block":
+        if d.action == "block" and d.applied:
             return Outcome(block=d.reason)
-        if d.action == "redirect":
+        if d.action == "redirect" and d.applied:
             new_input = dict(tool_input)
             for key in ("to", "recipient"):
                 if key in new_input:
@@ -105,4 +106,10 @@ def run(root: Path, sender: str, stdin: TextIO, stderr: TextIO,
 
 
 def main(root: str, sender: str) -> int:
-    return run(Path(root), sender, sys.stdin, sys.stderr)
+    # Claude Code gửi JSON bằng UTF-8. Trên Windows, stdin và stderr mặc định
+    # theo bảng mã của máy, làm hỏng tiếng Việt trong tin và trong lý do chặn.
+    stdin = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8")
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    return run(Path(root), sender, stdin, sys.stderr)

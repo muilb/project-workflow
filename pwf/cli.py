@@ -32,7 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
                        ("status", "xem trạng thái")):
         c = sub.add_parser(name, help=text)
         c.add_argument("--backend", choices=launch.BACKENDS, default=None,
-                       help="tmux, wt (Windows Terminal) hoặc print (chỉ in lệnh)")
+                       help="tmux, wt (Windows Terminal), console (mỗi phiên một "
+                            "cửa sổ console Windows) hoặc print (chỉ in lệnh)")
         if name != "status":
             c.add_argument("sessions", nargs="*", help="chỉ các phiên này")
         else:
@@ -62,10 +63,10 @@ def route(team, sender: str, to: str, text: str) -> int:
     me, target = team.session(sender), team.session(to)
     routed = text.lstrip().startswith("[pwf:assign]") and target.role == "worker"
     d = r.decide(text, to, router_mod.candidates_for(team, me) if routed else {})
-    print(json.dumps({"action": d.action, "to": d.to or to, "reason": d.reason,
+    print(json.dumps({"action": d.action, "applied": d.applied, "to": d.to or to, "reason": d.reason,
                       "model": d.model, "error": d.error, "answers": d.answers},
                      ensure_ascii=False, indent=2))
-    return 0 if d.action != "block" else 2
+    return 2 if d.action == "block" and d.applied else 0
 
 
 def main(argv: Optional[List[str]] = None) -> int:

@@ -37,6 +37,7 @@ class Decision:
     answers: dict = field(default_factory=dict)
     model: str = ""
     error: str = ""
+    applied: bool = True             # False ở chế độ observe: chỉ ghi lại
 
 
 def _merge(base: dict, extra: dict) -> dict:
@@ -98,15 +99,19 @@ class JevRouter:
 
     def questions(self, candidates: Dict[str, str]) -> dict:
         q = self.cfg["questions"]
-        out = {"leaks": q["leaks"]}
+        out = {"leaks": dict(q["leaks"])}
         if candidates:
             listing = "\n".join(f"- {n}: {d}" for n, d in candidates.items())
             fits = dict(q["fits_any"])
             fits["instructions"] = f"{fits['instructions']}\nDanh sách phiên:\n{listing}"
             out["fits_any"] = fits
-            out["task_size"] = q["task_size"]
+            out["task_size"] = dict(q["task_size"])
         if len(candidates) > 1:  # choice cần ít nhất hai lựa chọn
             out["recipient"] = dict(q["recipient"], criteria=candidates)
+        safety = (self.cfg.get("safety_instruction") or "").strip()
+        if safety:
+            for item in out.values():
+                item["instructions"] = f"{item['instructions']}\n{safety}"
         return out
 
     def decide(self, text: str, target: str, candidates: Dict[str, str]) -> Decision:
@@ -115,9 +120,27 @@ class JevRouter:
             resp = self.post(self.cfg, {"model": self.cfg["model"], "state": text,
                                         "questions": self.questions(candidates)})
             answers = resp["answers"]
-            return self._apply(answers, target, candidates, str(resp.get("model", "")))
+            self._validate(answers, candidates)
+            d = self._apply(answers, target, candidates, str(resp.get("model", "")))
         except (RouterError, KeyError, TypeError, ValueError) as e:
-            return self._on_error(f"{type(e).__name__}: {e}", bool(candidates))
+            d = self._on_error(f"{type(e).__name__}: {e}", bool(candidates))
+        if self.cfg.get("mode", "observe") != "enforce" and d.action != "allow":
+            d.applied = False
+        return d
+
+    @staticmethod
+    def _validate(a: dict, candidates: Dict[str, str]) -> None:
+        """Bỏ câu trả lời sai dạng, như bộ Kit AIDD làm."""
+        rec = a.get("recipient")
+        if rec is not None:
+            probs = rec["probabilities"]
+            if set(probs) != set(candidates) or abs(sum(map(float, probs.values())) - 1) > 0.02:
+                raise ValueError("probabilities của recipient không khớp danh sách phiên")
+            if rec["choice"] not in candidates:
+                raise ValueError("recipient chọn một phiên ngoài danh sách")
+        for key in ("leaks", "fits_any"):
+            if key in a and not 0 <= float(a[key]["noul"]) <= 1:
+                raise ValueError(f"{key} nằm ngoài khoảng 0 đến 1")
 
     def _on_error(self, error: str, routed: bool) -> Decision:
         if routed and self.cfg.get("on_error", "escalate") == "escalate":
@@ -150,7 +173,8 @@ class JevRouter:
         if "recipient" in a:
             choice = a["recipient"]["choice"]
             p = float(a["recipient"]["probabilities"][choice])
-            if choice != target and choice in candidates and p >= th["recipient_min"]:
+            sure = float(a["fits_any"]["noul"]) >= th.get("fits_any_sure", 0)
+            if choice != target and sure and p >= th["recipient_min"]:
                 return d("redirect", f"router chọn {choice} (xác suất {p:.2f})", choice)
         return d("allow", "giữ người nhận do phiên gửi chọn")
 
@@ -166,7 +190,8 @@ def log_decision(root: Path, sender: str, target: str, text: str, d: Decision,
     path = root / WORKFLOW_DIR / "log" / "router.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     entry = {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "from": sender, "to": target,
-             "task": task, "type": kind, "action": d.action, "final_to": d.to or target, "reason": d.reason,
+             "task": task, "type": kind, "action": d.action, "applied": d.applied,
+             "final_to": (d.to or target) if d.applied else target, "reason": d.reason,
              "model": d.model, "answers": d.answers,
              "state": " ".join(text.split())[:STATE_LOG_CHARS]}
     if d.error:
@@ -207,7 +232,8 @@ def stats(decisions: List[dict], messages_log: List[dict], thresholds: dict) -> 
             if abs(p - thresholds["recipient_min"]) < 0.1:
                 out["near_threshold"] += 1
         routed = d.get("type") == "assign" and "task_size" in (d.get("answers") or {})
-        if not routed or d["action"] == "block" or not d.get("task"):
+        sent = d["action"] != "block" or not d.get("applied", True)
+        if not routed or not sent or not d.get("task"):
             continue
         reply = next((m for m in messages_log
                       if m.get("task") == d["task"] and m.get("from") == d["final_to"]

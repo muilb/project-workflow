@@ -64,9 +64,9 @@ def test_two_projects_do_not_cross(tmp_path):
 
 
 def test_status_board_shows_sessions_tasks_and_router(team2):
-    r = router.JevRouter(router.load_config(team2), post=FakeJev(ans=answers()))
+    r = router.JevRouter(dict(router.load_config(team2), mode="enforce"), post=FakeJev(ans=answers()))
     send(team2, r)
-    send(team2, router.JevRouter(router.load_config(team2), post=FakeJev(ans=answers(leaks=0.9))),
+    send(team2, router.JevRouter(dict(router.load_config(team2), mode="enforce"), post=FakeJev(ans=answers(leaks=0.9))),
          text=ASSIGN.replace("T-1", "T-2"))
     out = []
     launch.status(team_mod.load(team2), "print", say=out.append)
@@ -90,11 +90,11 @@ def test_status_marks_tasks_at_the_limit(repo):
 
 def test_router_stats_joins_decisions_with_outcomes(team2, monkeypatch, capsys):
     def route(task, **kw):
-        r = router.JevRouter(router.load_config(team2), post=FakeJev(ans=answers(**kw)))
+        r = router.JevRouter(dict(router.load_config(team2), mode="enforce"), post=FakeJev(ans=answers(**kw)))
         return send(team2, r, text=ASSIGN.replace("T-1", task))
 
     def reply(sender, text):  # tin trả lời chỉ qua bước kiểm tra rò rỉ
-        r = router.JevRouter(router.load_config(team2), post=FakeJev(ans={"leaks": {"noul": 0.0}}))
+        r = router.JevRouter(dict(router.load_config(team2), mode="enforce"), post=FakeJev(ans={"leaks": {"noul": 0.0}}))
         assert send(team2, r, sender, "shop-builder", text)[0] == 0
 
     blocked = "[pwf:blocked] {}\nVướng ở: file nằm ngoài phạm vi\nCần: giao lại"
@@ -104,7 +104,7 @@ def test_router_stats_joins_decisions_with_outcomes(team2, monkeypatch, capsys):
     reply("shop-web", blocked.format("T-2"))
     route("T-3", choice="shop-web", p=0.65)        # sát ngưỡng, chưa có hồi âm
     route("T-4", size=2.0)                         # bị chặn vì quá lớn
-    r = router.JevRouter(router.load_config(team2), post=FakeJev(error=router.RouterError("x")))
+    r = router.JevRouter(dict(router.load_config(team2), mode="enforce"), post=FakeJev(error=router.RouterError("x")))
     send(team2, r, text=ASSIGN.replace("T-1", "T-5"))
 
     st = router.stats(router.read_log(team2), messages.entries(team2),

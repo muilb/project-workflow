@@ -15,15 +15,45 @@ from typing import List, Optional
 from . import messages
 from . import router as router_mod
 from .project import GRAPH_DIR
-from .team import WORKFLOW_DIR, Session, Team
+from .team import WORKFLOW_DIR, Session, Team, TeamError
 
-BACKENDS = ("tmux", "wt", "print")
+BACKENDS = ("tmux", "wt", "console", "print")
 
 
 def default_backend() -> str:
     if os.name == "nt":
-        return "wt" if shutil.which("wt") else "print"
+        # Windows 10 thường không có Windows Terminal: mở mỗi phiên một cửa sổ console.
+        return "wt" if shutil.which("wt") else "console"
     return "tmux" if shutil.which("tmux") else "print"
+
+
+def hook_command(parts: List[str], windows: Optional[bool] = None) -> str:
+    """Ghép lệnh hook thành một chuỗi chạy được trong shell mà Claude Code dùng.
+
+    Trên Windows, Claude Code chạy hook qua Git Bash nếu có; dấu `\\` trong
+    đường dẫn bị bash nuốt mất, lệnh thoát mã 127 và hook thành ra không chặn.
+    Dấu `/` chạy được ở cả Git Bash, cmd và PowerShell.
+    """
+    if windows is None:
+        windows = os.name == "nt"
+    if not windows:
+        return shlex.join(parts)
+    out = []
+    for p in parts:
+        p = p.replace("\\", "/")
+        out.append(f'"{p}"' if (not p or any(c in p for c in " \t&()[]{}^=;!'+,`~")) else p)
+    return " ".join(out)
+
+
+def print_command(cwd: str, argv: List[str], windows: Optional[bool] = None) -> str:
+    """Dòng lệnh để người dùng tự dán. Trên Windows viết theo PowerShell."""
+    if windows is None:
+        windows = os.name == "nt"
+    if not windows:
+        return f"cd {shlex.join([cwd])} && {shlex.join(argv)}"
+    safe = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./\\:")
+    q = lambda s: s if s and set(s) <= safe else "'" + s.replace("'", "''") + "'"
+    return f"Set-Location {q(cwd)}; & " + " ".join(q(a) for a in argv)
 
 
 def tmux_session(team: Team) -> str:
@@ -81,8 +111,7 @@ def tasks(team: Team, say=print) -> int:
 
 
 def session_settings(team: Team, s: Session) -> dict:
-    guard = subprocess.list2cmdline if os.name == "nt" else shlex.join
-    command = guard(
+    command = hook_command(
         [sys.executable, "-m", "pwf", "guard", "--root", str(team.root), "--session", s.name]
     )
     return {
@@ -183,9 +212,15 @@ def start(team: Team, s: Session, argv: List[str], backend: str, say=print) -> N
     elif backend == "wt":
         subprocess.Popen(["wt", "-w", tmux_session(team), "new-tab", "--title", s.name,
                           "-d", cwd, "--", *argv])
+    elif backend == "console":
+        if os.name != "nt":
+            raise TeamError("Backend `console` chỉ dùng trên Windows.")
+        # `cmd /k` giữ cửa sổ lại nếu claude thoát lỗi. Cặp nháy ngoài cùng bị
+        # cmd bóc đi, nhờ đó đường dẫn có dấu cách bên trong vẫn đúng.
+        line = f'cmd /k "title {s.name} & {subprocess.list2cmdline(argv)}"'
+        subprocess.Popen(line, cwd=cwd, creationflags=subprocess.CREATE_NEW_CONSOLE)
     else:
-        join = subprocess.list2cmdline if os.name == "nt" else shlex.join
-        say(f"cd {join([cwd])} && {join(argv)}")
+        say(print_command(cwd, argv))
 
 
 def up(team: Team, backend: str, only: Optional[List[str]] = None, say=print) -> int:

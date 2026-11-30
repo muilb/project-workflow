@@ -47,6 +47,12 @@ Cập nhật 2026-11-28: các bước 2 và 3 đã chạy trên Linux trong mộ
 kết quả ở [phase0-results.md](phase0-results.md). Trên PC còn phải làm bước 1,
 4, 5, 6 và lặp lại bước 2 để xác nhận trên đúng hệ điều hành đó.
 
+Cập nhật 2026-11-28, phiên trên PC: cả sáu bước đã làm xong trên Windows gốc
+(Claude Code 2.1.293). Kết quả ở mục "Kết quả trên PC" của
+[phase0-results.md](phase0-results.md); cách bộ Kit AIDD dùng Jev ở
+[reference/aidd-jev.md](reference/aidd-jev.md). Jev gọi trực tiếp TypeSafe,
+không qua gateway. Danh sách dưới đây giữ lại để đối chiếu.
+
 Làm theo thứ tự; ghi kết quả vào `docs/phase0-results.md`.
 
 1. Ghi lại hệ điều hành và `claude --version`.

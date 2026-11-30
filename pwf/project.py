@@ -182,12 +182,14 @@ cho dự án, tạo file ở đây; nội dung được nối vào sau prompt m�
 
 def update_gitignore(root: Path) -> List[str]:
     path = root / ".gitignore"
-    existing = path.read_text(encoding="utf-8") if path.exists() else ""
+    # Đọc và ghi dạng byte để giữ nguyên kiểu xuống dòng (LF hay CRLF) của file.
+    existing = path.read_bytes().decode("utf-8") if path.exists() else ""
     have = {line.strip() for line in existing.splitlines()}
     missing = [line for line in GITIGNORE_LINES if line not in have]
     if missing:
-        sep = "" if not existing or existing.endswith("\n") else "\n"
-        path.write_text(existing + sep + "\n".join(missing) + "\n", encoding="utf-8")
+        nl = "\r\n" if "\r\n" in existing else "\n"
+        sep = "" if not existing or existing.endswith("\n") else nl
+        path.write_bytes((existing + sep + nl.join(missing) + nl).encode("utf-8"))
     return missing
 
 
@@ -195,7 +197,8 @@ def build_graph(root: Path) -> Optional[str]:
     """Dựng đồ thị chỉ từ code (không gọi LLM). Trả về lỗi, hoặc None nếu xong."""
     exe = shutil.which("graphify")
     if not exe:
-        return "chưa cài graphify (pip install graphifyy)"
+        # Thiếu phần phụ `[mcp]` thì `graphify-mcp` vẫn có trên PATH nhưng không chạy được.
+        return 'chưa cài graphify (pip install "graphifyy[mcp]")'
     env = dict(os.environ, GRAPHIFY_BACKEND="none", GRAPHIFY_QUERY_LOG_DISABLE="1")
     try:
         subprocess.run([exe, "update", "."], cwd=root, env=env, check=True,
@@ -238,7 +241,9 @@ def init(root: Path, prefix: Optional[str], graph: Optional[bool], say=print,
         say(f"  Đã thêm vào .gitignore: {', '.join(added)}")
 
     want_graph = graph if graph is not None else len(sv.files) >= GRAPH_MIN_FILES
-    if not want_graph:
+    if graph is False:
+        say("  Bỏ qua đồ thị (--no-graph).")
+    elif not want_graph:
         say(f"  Bỏ qua đồ thị (dưới {GRAPH_MIN_FILES} file; ép bằng --graph).")
     else:
         err = build_graph(root)

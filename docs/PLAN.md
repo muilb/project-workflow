@@ -132,7 +132,9 @@ không.
 
 ### Giai đoạn 1: khung đội hình và `init`, chưa có Jev
 
-Đã có mã trong gói `pwf`; đã chạy thử trên Linux, chưa chạy trên Windows.
+Đã có mã trong gói `pwf`; đã chạy thử trên Linux và trên Windows 10 gốc (phiên
+trên PC đã sửa sáu chỗ hỏng, xem [phase0-results.md](phase0-results.md)).
+Backend `wt` chưa thử vì máy không có Windows Terminal.
 
 - Mẫu `team.yaml` và `roles/` dùng chung.
 - Lệnh `init` như mô tả ở trên, thử trên một dự án thật.
@@ -161,11 +163,25 @@ chạy thử đoạn architect ký duyệt với phiên thật.
 
 ### Giai đoạn 3: router Jev
 
-Phần khung đã có mã (`pwf/router.py`, `pwf/templates/router.yaml`), tắt theo mặc
-định; bật bằng `router: jev` trong `team.yaml`. Đã test bằng response giả và đã
-chạy với phiên Claude thật gọi một máy chủ Jev giả trên máy. **Chưa gọi Jev thật
-lần nào**: dạng request và response lấy từ tài liệu, ngưỡng chưa chỉnh theo số
-liệu, và chưa đối chiếu với dự án "bvn aidd".
+Đã có mã (`pwf/router.py`, `pwf/templates/router.yaml`), tắt theo mặc định; bật
+bằng `router: jev` trong `team.yaml`. Dạng response đã đối chiếu với một lời gọi
+Jev thật từ PC ngày 2026-11-28 và khớp; chính `pwf route` thì chưa chạy với Jev
+thật. Các ngưỡng vẫn chưa chỉnh theo số liệu.
+
+Sau khi đối chiếu với Jev thật và bộ Kit AIDD
+([reference/aidd-jev.md](reference/aidd-jev.md)):
+
+- Router có hai chế độ. `mode: observe` (mặc định) hỏi Jev và ghi log nhưng
+  không chặn hay đổi gì; `mode: enforce` mới áp dụng. Kit cũng chạy chỉ quan
+  sát trước, và không có ngưỡng nào để chép.
+- Model ghim `jev-1.14.0`.
+- Mỗi câu hỏi gửi kèm chỉ dẫn coi nội dung tin là dữ liệu, không phải lệnh.
+- Câu trả lời `recipient` sai dạng (danh sách xác suất không khớp các phiên đã
+  gửi) bị coi là lỗi.
+- Khi `fits_any` dưới 0,7 thì không đổi người nhận. Task mẫu đụng cả database
+  lẫn API chỉ được 0,53.
+- Chưa làm: Kit chấm độ lớn task bằng một cây quyết định, không bằng Jev.
+  Router này vẫn hỏi Jev câu `task_size`.
 
 Cách router xử lý một tin đã đúng mẫu:
 
@@ -254,7 +270,10 @@ Các mục gốc của giai đoạn này:
   nhiễu vẫn có thể kéo các phiên khác đi sai hướng.
 - Các phiên nhắn qua lại lâu vẫn tính vào mức sử dụng.
 - Alias `jev-latest` có thể đổi model, làm lệch các ngưỡng đã chỉnh.
-- Hook và backend Windows Terminal chưa chạy trên Windows gốc lần nào.
+- Mã giai đoạn 2 đến 5 (mẫu tin, router, giới hạn tin, `pwf check`) chưa chạy
+  trên Windows; phiên trên PC mới thử mã giai đoạn 1.
+- Trên dự án C# 5.156 file, graphify không giảm token (phép đo nhỏ, chỉ
+  Haiku). Để tắt cho dự án đó.
 - Hook chặn cả `SendMessage` tới subagent của chính phiên đó, vì không phân
   biệt được với tên phiên.
 - Phiên của hai dự án trên cùng máy thấy nhau. Hook `pwf guard` chặn phiên của

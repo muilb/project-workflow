@@ -27,6 +27,9 @@ worker). Xem lại file rồi bật cả cụm:
 pwf up
 ```
 
+Trên Windows không có Windows Terminal, `pwf up` mở mỗi phiên trong một cửa sổ
+console riêng (backend `console`).
+
 `pwf status` xem trạng thái, `pwf down` tắt. Mỗi phiên trừ architect chạy trong
 một git worktree riêng ở `../<tên-dự-án>.worktrees/`. Một hook chặn mọi tin gửi
 tới phiên ngoài danh sách `can_send_to` của phiên gửi.
@@ -35,9 +38,11 @@ Các phiên trao đổi bằng bốn mẫu tin cố định: `assign` (giao vi�
 (kết quả), `blocked` (bị chặn), `signoff` (ký duyệt). Tin sai mẫu bị chặn.
 `pwf tasks` cho biết mỗi task đang ở bước nào.
 
-Router Jev đã có khung nhưng tắt theo mặc định và chưa gọi Jev thật lần nào.
-Bật bằng `router: jev` trong `.workflow/team.yaml`, với khóa trong biến môi
-trường `TYPESAFE_API_KEY`. Xem trước quyết định cho một tin bằng `pwf route`.
+Router Jev tắt theo mặc định. Bật bằng `router: jev` trong `.workflow/team.yaml`,
+với khóa trong biến môi trường `TYPESAFE_API_KEY`. Lúc đầu nó chỉ quan sát: hỏi
+Jev và ghi log, không chặn hay đổi gì. Đặt `mode: enforce` trong
+`.workflow/thresholds.yaml` để áp dụng. Xem trước quyết định cho một tin bằng
+`pwf route`.
 
 `pwf check` rà cấu hình và chạy trước mỗi `pwf up`. Mỗi task dừng lại sau 12
 tin để hai phiên không nhắn qua lại mãi; mở lại bằng `pwf reopen <mã-task>`.
@@ -45,8 +50,9 @@ tin để hai phiên không nhắn qua lại mãi; mở lại bằng `pwf reopen
 `pwf init --workers 3` bật sẵn ba worker. `pwf status --watch 5` là bảng trạng
 thái của cả cụm. `pwf router-stats` tổng hợp log quyết định của router.
 
-Mọi giai đoạn trong kế hoạch đã có mã. Còn thiếu: chạy trên Windows, gọi Jev
-thật, và công cụ `route` dạng MCP. Xem [docs/phase0-results.md](docs/phase0-results.md).
+Mọi giai đoạn trong kế hoạch đã có mã. Còn thiếu: chạy mã giai đoạn 2 đến 5 trên
+Windows, chạy router với Jev thật rồi chỉnh ngưỡng, và công cụ `route` dạng MCP.
+Xem [docs/phase0-results.md](docs/phase0-results.md).
 
 ## Đọc theo thứ tự
 
@@ -56,5 +62,6 @@ thật, và công cụ `route` dạng MCP. Xem [docs/phase0-results.md](docs/pha
 4. Tài liệu tham khảo đã kiểm chứng:
    - [docs/reference/claude-code-cross-session.md](docs/reference/claude-code-cross-session.md)
    - [docs/reference/jev-api.md](docs/reference/jev-api.md)
+   - [docs/reference/aidd-jev.md](docs/reference/aidd-jev.md)
    - [docs/reference/open-source-survey.md](docs/reference/open-source-survey.md)
    - [docs/reference/graphify.md](docs/reference/graphify.md)
