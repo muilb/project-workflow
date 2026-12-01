@@ -444,17 +444,53 @@ Lượng dùng theo nhật ký phiên, cho cả hai task:
 | `pos3-domain` | Haiku | 15.659 | 1.476.277 | 89.122 |
 | `pos3-infrastructures` | Haiku | 0 | 0 | 0 |
 
+## Các thay đổi sau lần chạy task thật, thử trên Windows (2026-12-01)
+
+Tại commit `fc387cb`: 84 test qua, cả khi có và không có `PYTHONUTF8` và
+`PYTHONIOENCODING`. Không phải sửa gì cho Windows.
+
+Thử bằng lệnh trong dự án thử, trên sổ tin thật của lần chạy hôm trước:
+
+| Thay đổi | Phép thử | Kết quả |
+|---|---|---|
+| Cảnh báo `inbound` | `pwf check` với architect còn `inbound: hold` | Cảnh báo: `pos3-architect: inbound là hold nên tin gửi tới phiên này bị giữ lại và không tới nơi; cửa sổ phiên chưa có cách thả tin.` Đổi sang `accept` thì hết, in `Không thấy vấn đề nào.` |
+| `pwf cancel` | Hủy `T-LINT-1` đang "đang làm" | `pwf tasks` hiện "đã hủy"; `pwf status` in `Task: 0 đang mở, 1 đã xong, 1 đã hủy` |
+| | Hủy `T-TEST-1` đã xong | Từ chối, thoát mã 1: `pwf: Task 'T-TEST-1' xong, không hủy được`. Đủ dấu, kể cả khi không có `PYTHONUTF8` và đọc qua pipe |
+| | Hủy task không có, và hủy lần hai | Từ chối, thoát mã 1, mỗi trường hợp một câu riêng |
+| `index.lock` | Tạo file khóa rỗng trong thư mục git của một worktree | `pwf status` thêm `· CÒN index.lock: git đang chạy, hoặc một phiên bị ngắt giữa chừng` đúng dòng của phiên đó. Xóa file thì hết. Đặt khóa ở thư mục gốc thì dòng của architect được đánh dấu |
+| Nhánh theo task | `pwf up --backend print`, đọc prompt sinh ra | Prompt của architect, builder và worker đều có đoạn về nhánh `pwf/<mã-task>`; mẫu `assign` có dòng `Nhánh:` không bắt buộc. Đủ dấu |
+
+Trên Windows, `git rev-parse --absolute-git-dir` trả đường dẫn dạng
+`D:/.../.git/worktrees/<tên>` (dấu `/`, có ổ đĩa). `stale_lock` đọc đúng đường
+dẫn này.
+
+Thử bằng ba phiên Haiku headless, dùng settings do `pwf up` sinh ra:
+
+| Phép thử | Kết quả |
+|---|---|
+| Worker gửi `result` cho task đã hủy | Hook chặn. Phiên gửi nhận lại: `Task T-LINT-1 đã bị người dùng hủy. Dừng việc đang làm cho task này, không gửi thêm tin về nó, và để nguyên các thay đổi chưa commit cho người dùng xem.` Phiên không thử lại |
+| Builder gửi `result` cho architect có `inbound: accept` | Tin tới nơi: phiên architect (giữ stdin mở) mở lượt mới, thấy đúng tên người gửi và đủ bốn dòng của tin. Không có thông báo "Held peer message", phiên gửi không nhận thông báo bị giữ |
+
+Giới hạn: phép thử thứ hai là phiên headless, cả hai phiên ở chế độ quyền mặc
+định. Chưa chạy lại với cụm phiên tương tác, nơi architect ở `default` còn
+builder ở `acceptEdits`. Lần chạy tương tác hôm trước cho thấy hai chế độ quyền
+khác nhau không làm tin bị giữ ở chiều architect gửi builder (builder để
+`accept`), nên nhiều khả năng chiều ngược lại cũng tới, nhưng chưa có bằng
+chứng trực tiếp.
+
+Ghi nhận nhỏ về lời văn, chưa sửa: câu từ chối `Task 'T-TEST-1' xong, không
+hủy được` ghép thẳng tên trạng thái vào câu; "đã xong" sẽ dễ đọc hơn.
+
 ## Còn lại
 
 1. Thử backend `wt` trên máy có Windows Terminal.
-2. Xác định thao tác thả một tin bị giữ ở phiên `inbound: hold`, ghi vào
-   README và prompt của architect; hoặc cân nhắc lại việc để architect giữ tin
-   mặc định.
-3. Quyết định về các điểm thiết kế ghi ở mục "Task thật với cụm phiên tương
-   tác": loại tin hoặc lệnh hủy task, quy ước nhánh, sổ tin ghi lúc gửi chứ
-   không phải lúc tới, và `index.lock` sót lại khi phiên bị ngắt.
+2. Chạy lại một task thật bằng cụm phiên tương tác sau các thay đổi trên, để
+   xác nhận tin `result` tới được architect tương tác, và xem các phiên có theo
+   quy ước nhánh `pwf/<mã-task>` không.
+3. Sổ tin vẫn ghi tin lúc hook cho qua, không phải lúc tin tới nơi.
 4. `pwf` nên biết phiên nào đang chạy ở backend `console`.
-4. Nếu muốn đo lại graphify: dùng task thật, thêm câu hỏi nhiều tầng, và đo cả
+5. Nếu muốn đo lại graphify: dùng task thật, thêm câu hỏi nhiều tầng, và đo cả
    Sonnet.
-5. Chạy router ở `mode: observe` trên một cụm phiên làm task thật, rồi xem
-   `pwf router-stats` trước khi chỉnh ngưỡng hay bật `enforce`.
+6. Router mới có 6 quyết định thật ở `mode: observe`. Cần thêm task thật, rồi
+   xem `pwf router-stats` và chỉ số `leaks` của tin `assign` (0,41 ở lần chạy
+   đầu) trước khi chỉnh ngưỡng hay bật `enforce`.
